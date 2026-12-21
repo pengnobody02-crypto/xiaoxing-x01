@@ -1,0 +1,8 @@
+{
+  "name": "xiaoxing-x01",
+  "productName": "小星 X-01",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "main": "desktop.cjs"
+}

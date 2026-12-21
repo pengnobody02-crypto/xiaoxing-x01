@@ -1,0 +1,95 @@
+#shell{--vp:354px}
+.toolbar .visionEntry{width:74px;gap:6px;border-radius:18px;font-size:13px;color:#255db5;background:#ffffffae}
+.withVision .toolbar .visionEntry{background:#255fe1;color:white}
+#cameraLed{position:absolute;left:29px;top:78px;background:#083d3c;color:#ecfffa;padding:5px 9px;border-radius:20px;font-size:12px;z-index:4;gap:7px;box-shadow:0 2px 6px #06303623}
+#cameraLed span{background:#60f3ae;width:7px;height:7px;border-radius:50%}
+#cameraLed b{font-weight:500}
+#cameraLed svg{width:14px;height:14px}
+#cameraLed:hover{background:#a43145}
+[data-mode=pet] #cameraLed{left:4px;top:4px;font-size:10px;padding:4px 6px;gap:3px}
+[data-mode=face] #cameraLed{left:15px}
+[data-mode=face].quiet #cameraLed{top:10px}
+body.cam .readout{top:118px}
+#vision{width:var(--vp);padding:16px 18px;right:16px;top:72px;bottom:16px;max-height:none;border-radius:23px;background:#fbfdff;box-shadow:0 8px 34px #35589120;scrollbar-color:#d5e2f5 transparent}
+#vision *{font-variant-numeric:tabular-nums}
+#vision h2{display:flex;gap:8px;align-items:center}
+#vision h2 i{color:#3673eb}
+.vTop{margin-bottom:11px}
+.vActions{display:flex;align-items:center;justify-content:space-between;background:#ebf3ff;padding:12px 11px;border-radius:14px;gap:5px}
+.vActions b{font-size:13px;font-weight:600}
+.vActions small{display:block;color:#50688c;font-size:11px;line-height:1.8}
+#vision #vToggle{padding:10px 14px;border-radius:11px;background:#286bf1;color:white;white-space:nowrap;font-size:13px;font-weight:600}
+#vision #vToggle:hover{filter:brightness(1.07)}
+body.cam #vision #vToggle{background:white;color:#b13249}
+body.cam .vActions{background:#e0f6ee;color:#036d58}
+#vProblem{font-size:12px;line-height:1.65;color:#9c4252;background:#fff0ed;border-radius:10px;margin-top:8px;padding:8px 10px}
+.vTabs,#labInputs{display:flex;align-items:stretch;gap:3px;font-size:13px;margin:14px 0;border-bottom:1px solid #dfe8f1}
+.vTabs button,#labInputs button{flex:1;color:#647791;border-radius:0;height:34px}
+.vTabs button[aria-pressed=true]{color:#245ed4;box-shadow:inset 0 -2px #3676ee;font-weight:600}
+#monitor{aspect-ratio:4/3;border-radius:14px;overflow:hidden;position:relative;background:radial-gradient(ellipse at center,#183b5f,#0a1d36);display:grid;place-items:center;color:#b6d3ef}
+#source,#bounds{width:100%;height:100%;position:absolute;inset:0;object-fit:fill}
+#monitor.mirror #source{transform:scaleX(-1)}
+#noSignal{text-align:center;font-size:12px;z-index:1;display:grid;place-items:center;gap:12px;position:absolute;inset:0;background:radial-gradient(ellipse at center,#183b5f,#0a1d36)}
+#noSignal i svg{width:34px;height:34px;stroke-width:1.3}
+#vSize{position:absolute;left:9px;bottom:8px;font:11px Consolas,monospace;background:#0d1f36ab;border-radius:6px;padding:4px 6px;color:white}
+#vSize:empty{display:none}
+#vision .row button{font-size:12px;color:#245ed4;width:auto;height:auto;border-radius:7px;white-space:nowrap}
+#vision .vTop button{width:30px;height:30px;color:inherit;border-radius:50%}
+#vision .vTop button:hover,#vision .row button:hover{background:#e6efff}
+.device{gap:10px;padding:9px 0 12px}
+.device select{min-width:0;flex:1;border:1px solid #dae4f0;border-radius:9px;color:#385475;outline-color:#3d78df;padding:6px;background:#fff;font:12px 'Microsoft YaHei UI'}
+#vNumbers{display:flex;justify-content:space-around;background:#eff4fb;text-align:center;padding:10px 0;border-radius:11px;color:#526882;font-size:11px}
+#vNumbers span{flex:1}
+#vNumbers b{display:block;font:600 14px 'Segoe UI';margin-top:3px;color:#19375c}
+.switches label{display:flex;align-items:center;gap:7px;font-size:13px;cursor:pointer}
+.switches{padding:16px 3px}
+.switches input{margin:0;width:27px;height:16px;appearance:none;border-radius:12px;background:#c6d4e4;cursor:pointer;display:flex;align-items:center;padding:2px}
+.switches input:checked{background:#286bf1}
+.switches input:before{content:'';background:white;width:12px;height:12px;border-radius:50%}
+.switches input:checked:before{transform:translateX(11px)}
+#vGesture{border-top:1px solid #deebf6;padding-top:11px;font-size:13px}
+#vPose{font-size:12px;color:#2867cd}
+.moves{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:11.5px;color:#556b86;margin-top:9px}
+.labHead{font-size:13px}
+#labInputs{background:#edf3fb;border:none;border-radius:12px;padding:3px}
+#labInputs button{height:30px;border-radius:10px;font-size:12px}
+#labInputs button[aria-pressed=true]{background:white;box-shadow:0 2px 6px #00389614;color:#1b60d6}
+#plot{width:100%;height:auto;display:block}
+#legend,#labValues{display:flex;justify-content:space-evenly;gap:9px;font-size:12px;color:#4a6485}
+#legend span:before{display:inline-block;content:'';width:14px;height:3px;vertical-align:middle;margin-right:6px;border-radius:2px;background:#334967}
+#legend span:nth-child(2):before{background:#226dee}
+#legend span:nth-child(3):before{background:#d77517}
+#labValues{font-size:12px;background:#eff4fb;border-radius:9px;padding:9px 0}
+#labValues b{font-family:Consolas;color:#254875}
+#vision p{font-size:12px;line-height:1.6}
+#vRanges,#labControls{margin-top:15px}
+#vision label.tuner{display:block;font-size:12px;margin-bottom:11px}
+#vision label.tuner input{width:100%;margin:5px 0 0;height:16px;display:block;cursor:pointer}
+#labControls{display:grid;grid-template-columns:1fr 1fr;gap:0 17px;margin-top:11px}
+#labControls .tuner:last-child{grid-column:1/-1}
+#experiment #labNote{margin:10px 0;min-height:38px}
+#experiment #labInputs{margin:9px 0}
+#experiment #plot{display:block;width:95%;margin:0 auto}
+#vision .device #vPreview:disabled{color:#7788a0;cursor:default}
+.tuner output{font:600 13px 'Segoe UI';color:#2560b9}
+@media(min-width:960px){
+ .withVision #stage,.withVision footer{right:calc(var(--vp) + 18px);width:auto;left:0}
+ .withVision #tools{display:none}
+ .withVision #faces button{width:clamp(50px,calc((100vw - 465px) / 9),70px)}
+ .withVision .readout{left:19px}
+ .withVision #stats{flex-direction:column;gap:0;align-items:flex-start}
+ .withVision #display{max-width:100%;height:auto}
+}
+@media(min-width:800px) and (max-width:959px){
+ .withVision #stage{right:366px}
+ .withVision #tools,.withVision .readout{display:none}
+ .withVision footer{width:calc(100% - 370px)}
+ .withVision #faces button{width:clamp(39px,calc((100vw - 425px)/9),55px)}
+}
+@media(max-width:959px){
+ .toolbar .visionEntry{font-size:0;gap:0;width:33px}
+ #vision{top:60px;max-height:calc(100% - 68px)}
+}
+@media(max-width:740px){#logo b{display:none}nav button{padding:7px 8px}nav{left:45%}}
+@media(max-height:660px){#cameraLed{top:60px}.cam .readout{top:98px}}
+

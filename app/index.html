@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; media-src 'self' blob:; frame-src 'none'">
+  <title>小星 X-01</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="vision.css">
+</head>
+<body data-mode="model">
+<div id="shell">
+  <div id="stage">
+    <div id="shadow"></div>
+    <canvas id="room" aria-label="小星的三维模型"></canvas>
+    <canvas id="display" aria-label="小星的电子面部"></canvas>
+  </div>
+  <header class="chrome">
+    <div id="logo"><i data-i="logo"></i><b>小星</b><span>X-01</span></div>
+    <nav id="modes" aria-label="显示模式">
+      <button data-mode="model" title="完整模型  1" aria-pressed="true"><i data-i="cube"></i>完整模型</button>
+      <button data-mode="pet" title="桌面陪伴  2"><i data-i="desk"></i>桌面陪伴</button>
+      <button data-mode="face" title="电子面部  3"><i data-i="face"></i>电子面部</button>
+    </nav>
+    <div class="toolbar">
+      <button data-fn="vision" class="visionEntry" title="视觉感知  V"><i data-i="camera"></i>视觉</button>
+      <button data-fn="settings" title="偏好设置  S"><i data-i="sliders"></i></button>
+      <button data-fn="fullscreen" title="切换全屏  F11"><i data-i="full"></i></button>
+      <span class="divider"></span>
+      <button data-fn="minimize" title="最小化"><i data-i="minus"></i></button>
+      <button data-fn="quit" title="退出"><i data-i="close"></i></button>
+    </div>
+  </header>
+  <div class="readout chrome">
+    <div id="label"><span class="led"></span><span id="status">好奇</span></div>
+    <div id="stats">
+      <button data-fn="stats" title="精力"><i data-i="bolt"></i><span id="energy"></span></button>
+      <button data-fn="stats" title="心情"><i data-i="smile"></i><span id="mood"></span></button>
+      <button data-fn="stats" title="亲密度"><i data-i="heart"></i><span id="bond"></span></button>
+    </div>
+  </div>
+  <div id="tools" class="chrome">
+    <button data-fn="wave" title="挥手打招呼  空格"><i data-i="hand"></i></button>
+    <button data-fn="reset" title="恢复正面视角  R"><i data-i="reset"></i></button>
+    <button data-fn="help" title="操作说明  H"><i data-i="help"></i></button>
+  </div>
+  <footer class="chrome">
+    <div id="faces" aria-label="选择表情"></div>
+    <div id="guide">拖动旋转　·　滚轮缩放　·　轻抚头部互动</div>
+  </footer>
+  <div id="petTools">
+    <button data-fn="back" title="回到完整模型"><i data-i="back"></i></button>
+    <button data-fn="pin" title="桌面置顶"><i data-i="pin"></i></button>
+    <button data-fn="quit" title="退出小星"><i data-i="close"></i></button>
+  </div>
+  <button id="cameraLed" hidden title="关闭摄像头"><span></span><b>摄像头开启</b><i data-i="close"></i></button>
+  <aside hidden id="vision" aria-label="视觉感知">
+    <div class="row vTop"><h2><i data-i="camera"></i>视觉感知</h2><button data-fn="dismiss" title="收起面板"><i data-i="close"></i></button></div>
+    <div class="vActions">
+      <div><b id="vStatus">摄像头已关闭</b><small id="vDetail">仅在本机处理 · 不录像</small></div>
+      <button id="vToggle">开启摄像头</button>
+    </div>
+    <div hidden id="vProblem" role="alert"></div>
+    <div class="vTabs" role="group" aria-label="视觉功能">
+      <button data-page="preview" aria-pressed="true">实时感知</button>
+      <button data-page="experiment">控制实验</button>
+      <button data-page="calibration">参数设置</button>
+    </div>
+    <section id="preview">
+      <div id="monitor">
+        <video id="source" playsinline muted disablepictureinpicture></video>
+        <canvas id="bounds"></canvas>
+        <div id="noSignal"><i data-i="camera"></i><span>开启后可查看跟踪框</span></div>
+        <span id="vSize"></span>
+      </div>
+      <div class="row device"><select id="vSource" aria-label="选择摄像头"><option value="">系统默认摄像头</option></select><button id="vPreview">隐藏画面</button></div>
+      <div id="vNumbers">
+        <span>人脸<b id="vCount">—</b></span><span>置信度<b id="vScore">—</b></span>
+        <span>检测帧率<b id="vFps">—</b></span><span>处理耗时<b id="vCost">—</b></span>
+      </div>
+      <div class="row switches">
+        <label><input type="checkbox" id="vMirror" role="switch">左右镜像</label>
+        <label><input type="checkbox" id="vHands" role="switch">手势互动</label>
+      </div>
+      <div id="vGesture"><div class="row"><b>手势反馈</b><span id="vPose">等待手势</span></div>
+        <div class="moves"><span>挥手 · 回应</span><span>点赞 · 开心</span><span>剪刀手 · 歪头</span><span>双手比心 · 喜欢</span><span>手掌静止 · 暂停 4 秒</span></div>
+      </div>
+    </section>
+    <section id="experiment" hidden>
+      <div class="row labHead"><b>水平跟踪</b><button id="vHold">冻结曲线</button></div>
+      <div id="labInputs">
+        <button data-test="live" aria-pressed="true">实时</button><button data-test="step">阶跃</button><button data-test="sine">正弦</button>
+      </div>
+      <div id="legend"><span>目标</span><span>视线</span><span>头部</span></div>
+      <canvas id="plot" width="640" height="354" aria-label="近六秒水平方向目标、视线和头部响应"></canvas>
+      <div id="labValues"><span>视线误差 <b id="gazeErr">—</b></span><span>头部误差 <b id="headErr">—</b></span></div>
+      <p id="labNote">可直接用阶跃或正弦信号体验跟随，无需开启摄像头。</p>
+      <div id="labControls"></div>
+    </section>
+    <section id="calibration" hidden>
+      <div class="row labHead"><b>跟踪与行为</b><button id="vReset">恢复默认值</button></div>
+      <div id="vRanges"></div>
+      <p>眼睛、头部和滤波参数在“控制实验”中调整。设置会保留，摄像头下次启动仍为关闭。</p>
+    </section>
+  </aside>
+  <aside hidden id="drawer" aria-label="偏好设置">
+    <div class="row"><h2>偏好设置</h2><button data-fn="dismiss" title="关闭设置"><i data-i="close"></i></button></div>
+    <div id="numbers"></div>
+    <div id="ranges"></div>
+    <div class="row switchrow"><label for="onTop">桌面陪伴时置顶</label><input id="onTop" type="checkbox" role="switch"></div>
+    <div class="row details"><span>本地保存 · X-01 / 0.4</span><button data-fn="defaults">恢复默认设置</button></div>
+  </aside>
+  <aside hidden id="help" aria-label="操作说明">
+    <div class="row"><h2>和小星互动</h2><button data-fn="dismiss" title="关闭说明"><i data-i="close"></i></button></div>
+    <p>按 V 打开视觉感知，手动开启摄像头。点击绿色指示条即可关闭。控制实验可直接用模拟信号运行。</p>
+    <p>点一下小星试试。慢慢划过额头，或者按住头部轻抚。连点几次，它也会有小脾气。</p>
+    <p>在完整模型里，拖动身体或空白处转动视角，滚轮缩放。双击空白处回到正面。</p>
+    <p>在桌面上，按住小星拖动，滚轮调整大小。右键打开菜单，按 Esc 或点返回键退出陪伴模式。</p>
+    <p>在电子面部模式，移到窗口上沿或按 Tab 唤出工具栏。选择「自主」可恢复自动表情。</p>
+    <dl><dt>1　2　3</dt><dd>切换模式</dd><dt>空格 / R</dt><dd>打招呼 / 视角复位</dd><dt>S / H</dt><dd>设置 / 操作说明</dd><dt>F11 / Esc</dt><dd>全屏 / 返回</dd></dl>
+  </aside>
+  <div id="toast" role="status" hidden></div>
+  <div id="error" role="alert" hidden></div>
+</div>
+<script type="module" src="ui.js"></script>
+</body>
+</html>
