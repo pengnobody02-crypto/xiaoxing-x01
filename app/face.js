@@ -99,14 +99,15 @@ export function createFace(canvas){
     }
     c.save()
     c.translate(w.thinking*17,52+w.happy*3+w.sad*15)
-    const openness=Math.min(1,w.wow*.94+p.yawn+w.happy*.46)
+    const speech=p.speech||0
+    const openness=Math.min(1,(w.wow*.94+p.yawn+w.happy*.46)*(1-speech)+speech*.95)
     const curve=31*w.curious+42*w.happy+34*w.love-23*w.sad-12*w.angry+4*w.sleep
     const size=38-15*w.thinking-19*w.sleep-15*w.angry-14*w.wow
     c.lineWidth=10;c.strokeStyle=w.angry>.55?'#ffb6a5':'#91eaff'
     c.shadowColor='#318eff';c.shadowBlur=15
     c.beginPath()
     const mid=curve*.83
-    const oval=Math.max(w.wow,p.yawn)
+    const oval=Math.max(w.wow,p.yawn,speech)
     const end=-curve*.28-oval*3
     c.moveTo(-size,end)
     c.bezierCurveTo(-size*(.75+.25*oval),mid+33*oval,size*(.75+.25*oval),mid+33*oval,size,end)

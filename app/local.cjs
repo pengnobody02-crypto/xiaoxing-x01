@@ -4,6 +4,7 @@ const {protocol,ipcMain}=require('electron')
 const home='star://x01/index.html'
 const types={'.wasm':'application/wasm','.js':'text/javascript','.html':'text/html; charset=utf-8','.css':'text/css','.png':'image/png','.jpg':'image/jpeg'}
 const assets=new Set(['index.html','chat.css','chat.js','ui.js','style.css','vision.js','vision.css','vision-worker.js',
+  'voice.js','voice-audio.js','voice-capture.js','voice.css',
   'camera.js','tracking.js','gestures.js','lab.js','icons.js','model.js','mind.js','face.js','star.png',
   'vendor/three.module.min.js','vendor/three.core.min.js','vendor/vision/vision_bundle.js',
   'vendor/vision/wasm/vision_wasm_internal.js','vendor/vision/wasm/vision_wasm_internal.wasm',
@@ -22,22 +23,29 @@ function local(session,getWin,testing){
         'X-Content-Type-Options':'nosniff','Cache-Control':'no-store'}})
     }catch{return new Response(null,{status:404})}
   })
-  let enabled=false
+  let video=false,audio=false
   const trusted=w=>!!w&&getWin()?.webContents===w&&w.getURL()===home
+  const foreground=()=>!testing&&getWin()?.isFocused()&&!getWin().isMinimized()
+  const allowed=type=>type==='video'?video:type==='audio'&&audio&&foreground()
   ipcMain.handle('video', (ev,want)=>{
     if(!trusted(ev.sender)||ev.senderFrame!==ev.sender.mainFrame)return false
-    enabled=want===true
-    return enabled
+    video=want===true
+    return video
+  })
+  ipcMain.handle('audio',(ev,want)=>{
+    if(!trusted(ev.sender)||ev.senderFrame!==ev.sender.mainFrame)return false
+    audio=want===true&&foreground()
+    return audio
   })
   session.setPermissionCheckHandler((wc,permission,origin,details)=>{
-    return enabled&&permission==='media'&&trusted(wc)&&details.mediaType==='video'&&
+    return permission==='media'&&trusted(wc)&&allowed(details.mediaType)&&
       origin.replace(/\/$/,'')==='star://x01'
   })
   session.setPermissionRequestHandler((wc,permission,reply,details)=>{
     const t=details.mediaTypes
-    reply(!!(enabled&&trusted(wc)&&permission==='media'&&details.isMainFrame!==false&&
-      details.requestingUrl===home&&Array.isArray(t)&&t.length===1&&t[0]==='video'))
+    reply(!!(trusted(wc)&&permission==='media'&&details.isMainFrame!==false&&
+      details.requestingUrl===home&&Array.isArray(t)&&t.length===1&&allowed(t[0])))
   })
-  return ()=>{enabled=false}
+  return (onlyAudio=false)=>{audio=false;if(!onlyAudio)video=false}
 }
 module.exports={local,home}

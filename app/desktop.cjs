@@ -4,12 +4,14 @@ const fs=require('node:fs'), path=require('node:path')
 const root=path.resolve(__dirname,'..')
 const {local,home}=require('./local.cjs')
 const {Brain}=require('./brain.cjs')
+const {Speech}=require('./voice.cjs')
 const testing=process.argv.includes('--selftest')
+const voiceTest=testing&&process.argv.includes('--voice-test')
 const chatTest=testing&&process.argv.includes('--chat-test')
 const visionTest=testing&&process.argv.includes('--vision-test')
 const cameraTest=visionTest&&process.argv.includes('--camera-check')
 const benchmark=!testing&&process.argv.includes('--verify-launch')
-const base=path.join(root,chatTest?'tests/chat-results':visionTest?'tests/vision-results':testing?'tests/result':'data')
+const base=path.join(root,voiceTest?'tests/voice-results':chatTest?'tests/chat-results':visionTest?'tests/vision-results':testing?'tests/result':'data')
 const cache=path.join(process.env.LOCALAPPDATA||app.getPath('appData'),'LittleStar-X01',testing?'test':'desktop')
 fs.mkdirSync(cache,{recursive:true});fs.mkdirSync(base,{recursive:true})
 app.setPath('userData',cache)
@@ -118,7 +120,7 @@ function handle(action,v){
       if(mode==='pet')win.setAlwaysOnTop(pinned,'floating')
       notify('pinned',pinned);save();break
     case 'save':
-      if(v&&typeof v==='object'){state={settings:v.settings,stats:v.stats,vision:v.vision,last:Date.now()};save()}
+      if(v&&typeof v==='object'){state={settings:v.settings,stats:v.stats,vision:v.vision,voice:v.voice,last:Date.now()};save()}
       break
     case 'open-chat':if(mode==='pet')switchMode('model');notify('chat');break
     case 'ready':if(!testing){win.show();if(process.argv.includes('--vision-panel'))notify('vision');if(process.argv.includes('--chat-panel'))notify('chat')}break
@@ -135,6 +137,7 @@ function handle(action,v){
         {label:'和小星对话    C',click:()=>handle('open-chat')},
         {label:'视觉感知    V',click:()=>{if(mode==='pet')switchMode('model');notify('vision')}},
         {label:'关闭摄像头',click:()=>notify('stop-camera')},
+        {label:'停止语音',click:()=>notify('stop-voice')},
         {label:'偏好设置',click:()=>{if(mode==='pet')switchMode('model');notify('settings')}},
         {type:'separator'},{label:'退出小星',click:()=>win.close()}
       ]).popup({window:win})
@@ -164,6 +167,11 @@ if(!app.requestSingleInstanceLock()){app.quit()}else{
     win.webContents.on('will-navigate',evt=>evt.preventDefault())
     win.webContents.on('render-process-gone',(_ev,info)=>{if(info.reason!=='clean-exit'&&!testing)dialog.showErrorBox('小星未能显示','请重新打开小星，错误信息为 '+info.reason)})
     const brain=new Brain(base,(kind,data)=>notify('ai-'+kind,data))
+    const speech=new Speech()
+    ipcMain.handle('voice',(ev,action,data)=>{
+      if(win&&ev.sender===win.webContents&&ev.senderFrame===ev.sender.mainFrame&&ev.sender.getURL()===home)
+        return speech.command(action,data)
+    })
     ipcMain.handle('chat',(ev,action,data)=>{
       if(win&&ev.sender===win.webContents&&ev.senderFrame===ev.sender.mainFrame&&ev.sender.getURL()===home){
         if(action==='copy'&&typeof data==='string'&&data.length<=32000){
@@ -172,12 +180,13 @@ if(!app.requestSingleInstanceLock()){app.quit()}else{
         return brain.command(action,data)
       }
     })
-    app.once('before-quit',()=>brain.close())
-    win.on('blur',stopDrag)
-    win.on('minimize',()=>{revoke();notify('stop-camera')})
-    win.webContents.on('did-start-navigation',()=>revoke())
+    app.once('before-quit',()=>{brain.close();speech.close()})
+    win.on('blur',()=>{stopDrag();revoke(true);notify('blur-voice')})
+    win.on('minimize',()=>{revoke();notify('stop-camera');notify('stop-voice')})
+    win.webContents.on('did-start-navigation',()=>{revoke();speech.close()})
+    win.webContents.on('render-process-gone',()=>{revoke();speech.close()})
     win.on('close',()=>{revoke();stopDrag();save()})
-    win.on('closed',()=>{brain.close();if(screenPos)clearInterval(screenPos);win=null})
+    win.on('closed',()=>{brain.close();speech.close();if(screenPos)clearInterval(screenPos);win=null})
     win.on('enter-full-screen',()=>notify('full',true));win.on('leave-full-screen',()=>{beforeFull=null;notify('full',false)})
     ipcMain.handle('load',ev=>ev.sender===win.webContents?{...state,pinned,size,testing,benchmark}:null)
     ipcMain.on('control',(ev,k,v)=>{if(win&&ev.sender===win.webContents)handle(k,v)})
@@ -193,7 +202,8 @@ if(!app.requestSingleInstanceLock()){app.quit()}else{
       notify('pointer',[(x-b.x)/b.width,(y-b.y)/b.height])
     },50)
     await win.loadURL(home)
-    if(chatTest)await require('../tests/chat-test.cjs')({win,base,app,handle,brain})
+    if(voiceTest)await require('../tests/voice-test.cjs')({win,base,app,handle,brain,speech})
+    else if(chatTest)await require('../tests/chat-test.cjs')({win,base,app,handle,brain})
     else if(visionTest)await require('../tests/vision-test.cjs')({win,base,app,handle,profile,cameraTest})
     else if(testing)await require('../tests/desktop-test.cjs')({win,base,app,handle,profile})
     else setTimeout(()=>{if(win&&!win.isVisible()&&!win.isMinimized())win.show()},3000)

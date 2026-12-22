@@ -1,4 +1,5 @@
 import {icon} from './icons.js'
+import {Voice} from './voice.js'
 const $=id=>document.getElementById(id)
 const call=window.star.chat
 const create=(tag,cls,text)=>{
@@ -49,8 +50,9 @@ function scroll(){
 }
 const states={loading:'正在加载本地模型…',ready:'本地模型已就绪',off:'本地模型休眠中',missing:'缺少本地文件',failed:'加载失败，发送时重试'}
 export class Chat{
-  constructor(mind,toast){
+  constructor(mind,toast,profile,save){
     this.mind=mind;this.toast=toast;this.busy=false;this.last=''
+    this.voice=new Voice(this,profile,save)
   }
   async init(){
     const input=$('question')
@@ -61,7 +63,10 @@ export class Chat{
     input.onkeydown=e=>{
       if(e.key==='Enter'&&!e.isComposing&&!e.shiftKey&&e.keyCode!==229){e.preventDefault();this.submit()}
     }
-    $('send').onclick=()=>this.busy?call('stop'):this.submit()
+    $('send').onclick=()=>{
+      if(this.busy){this.voice.stop();call('stop')}
+      else this.submit()
+    }
     for(const b of document.querySelectorAll('.ideas button'))b.onclick=()=>{input.value=b.textContent;this.submit()}
     $('newChat').onclick=()=>this.update('new')
     $('history').onclick=()=>this.pane('historyPane')
@@ -117,17 +122,19 @@ export class Chat{
     }
   }
   pane(id){
+    if(id||$('chat').hidden||!$('voicePane').hidden)this.voice.stop()
     $('confirmChat').hidden=true
-    for(const key of ['historyPane','prefsPane']){
+    const controls={historyPane:'history',prefsPane:'customize',voicePane:'voiceOptions'}
+    for(const [key,button] of Object.entries(controls)){
       const panel=$(key)
       panel.hidden=key!==id||!panel.hidden
-      $(key==='historyPane'?'history':'customize').setAttribute('aria-pressed',!panel.hidden)
+      $(button).setAttribute('aria-pressed',!panel.hidden)
     }
     if(!$('prefsPane').hidden){
       const p=this.data.prefs
       $('nickname').value=p.nickname;$('persona').value=p.style;$('extra').value=p.extra
       $('visionTalk').checked=p.vision;$('brief').checked=p.brief
-    }else if(!$('chat').hidden&&$('historyPane').hidden)$('question').focus()
+    }else if(!$('chat').hidden&&$('historyPane').hidden&&$('voicePane').hidden)$('question').focus()
   }
   confirm(action,id){
     $('confirmChat').hidden=false
@@ -137,6 +144,7 @@ export class Chat{
   }
   async update(action,id){
     if(this.busy)return
+    this.voice.stop()
     const data=await call(action,id)
     this.last='';$('speech').hidden=true
     $('question').value='';$('question').oninput()
@@ -180,6 +188,7 @@ export class Chat{
   async submit(){
     const q=$('question').value.trim()
     if(this.busy||!q||this.sending)return
+    this.voice.stop()
     this.sending=true
     try{
       if(await call('ask',q)){
@@ -189,12 +198,13 @@ export class Chat{
     }finally{this.sending=false}
   }
   onVision(name){
-    if(!this.busy&&!this.sending&&this.data.prefs.vision&&$('question').value===''&&$('historyPane').hidden&&$('prefsPane').hidden){
+    if(!this.busy&&!this.sending&&!this.voice.active&&this.data.prefs.vision&&$('question').value===''&&$('historyPane').hidden&&$('prefsPane').hidden&&$('voicePane').hidden){
       call('event',name)
     }
   }
   start({question,event}){
     this.busy=true;this.event=event;this.question=question;this.answer='';this.pose=null
+    this.voice.start({question,event})
     this.controls();this.notice(this.data.storage)
     if(event)return
     this.last=''
@@ -205,6 +215,7 @@ export class Chat{
   }
   token(piece){
     this.answer+=piece
+    this.voice.answer(this.answer)
     if(this.event)return
     const box=$('chatScroll')
     const atEnd=box.scrollHeight-box.scrollTop-box.clientHeight<48
@@ -212,6 +223,7 @@ export class Chat{
     if(atEnd)scroll()
   }
   async finish(result){
+    this.voice.answer(this.answer,result)
     if(this.mind.temporary===(this.pose?.emotion||'thinking'))this.mind.until=this.mind.t+(this.pose?3:0)
     if(this.event){
       this.busy=false;this.controls()

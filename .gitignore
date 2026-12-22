@@ -3,6 +3,7 @@
 /local-ai/
 *.gguf
 /tests/chat-results/
+/tests/voice-results/
 /备份/
 /tests/fixtures/
 /tests/result/

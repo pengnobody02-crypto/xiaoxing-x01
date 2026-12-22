@@ -1,0 +1,23 @@
+#voiceBar,.voiceRow{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#voiceBar{margin:8px 16px 0;color:#5a7398;flex:none;font-size:12px}
+#voiceBar button,#voicePane button{border-radius:12px;font-size:13px;padding:8px 12px;background:#e5efff;color:#215dbb;flex:none}
+#talk{position:relative;touch-action:none;overflow:hidden}
+#talk>*{z-index:1;pointer-events:none}
+#voiceBar #talk[data-live=true]{color:white;background:#0a8176}
+#talk[data-live=true]:before{content:"";position:absolute;inset:0;background:#18a79b;transform-origin:left;transform:scaleX(var(--volume,0))}
+#voiceBar #voiceStop,#voicePane #grantMic[aria-pressed=true]{color:#b62d49;background:#ffe7ed}
+#voiceBar #voiceOptions{border-radius:50%;background:none;color:#406397;padding:8px}
+#voiceBar #voiceOptions:hover,#voiceBar #voiceOptions[aria-pressed=true],#voiceBar button:hover,#voicePane button:hover{background:#d5e5ff}
+#voiceStatus{flex:1;overflow-wrap:anywhere;line-height:1.35}
+#chat #voicePane .voiceRow{display:flex;margin:12px 0}
+#voicePane .voiceRow:first-child{margin-top:0}
+#voicePane #voiceBack{background:none;padding-right:0}
+#voicePane #grantMic{background:var(--blue);color:white;width:100%;padding:10px}
+#voicePane select{border:1px solid #d9e6fa;border-radius:10px;padding:6px;width:58%;background:white}
+#voicePane input[type=range]{width:56%;cursor:pointer;margin-left:auto;accent-color:var(--blue)}
+#voicePane output{font-variant-numeric:tabular-nums;width:42px;text-align:right}
+#voicePane input[type=checkbox]{width:16px;height:16px;cursor:pointer;accent-color:var(--blue)}
+#voicePane p{line-height:1.6}
+#voiceNote{color:#245ab7}
+.voiceDivider{margin:17px 0;border-top:1px solid #dce5f4}
+@media(max-width:800px){#voiceBar{margin-inline:11px;gap:5px}#voiceBar button{padding:8px}}

@@ -35,10 +35,10 @@ const dimensions=[
 ]
 const statusLabels={energy:'精力',mood:'心情',bond:'亲密度'}
 const vision=new VisionSystem(profile,mind,toast,scheduleSave)
-const chat=new Chat(mind,toast)
+const chat=new Chat(mind,toast,profile,scheduleSave)
 await chat.init()
 vision.onSignal=signal=>chat.onVision(signal)
-function save(){send('save',{...mind.snapshot(),vision:vision.config});mind.dirty=false}
+function save(){send('save',{...mind.snapshot(),vision:vision.config,voice:chat.voice.config});mind.dirty=false}
 function scheduleSave(){clearTimeout(saveTimer);saveTimer=setTimeout(save,280)}
 function showRange(key){
   const el=$('#range-'+key),x=key==='size'?petSize:settings[key]
@@ -235,10 +235,11 @@ window.addEventListener('pointermove',e=>{
 })
 window.addEventListener('keydown',e=>{
   if(e.isComposing||e.keyCode===229)return
-  if(e.key!=='Escape'&&e.target.matches('textarea,input,select,[contenteditable=true]'))return
+  if(e.key!=='Escape'&&e.target.matches('textarea,input,select,[contenteditable=true],#chat button'))return
   if(e.repeat||e.ctrlKey||e.altKey||e.metaKey)return
   if(e.key==='Tab'){lastMotion=performance.now();body.classList.remove('quiet');return}
   if(e.key==='Escape'){
+    if(chat.voice.active){chat.voice.stop(true);return}
     if(settingsOpen)showPanel()
     else if(mode!=='model')send('mode','model')
     else resetView()
@@ -264,6 +265,7 @@ function render(now){
   const dt=Math.min(.25,elapsed*.001)
   prev=now
   const p=vision.tick(dt,mode)
+  p.speech=chat.voice.mouth(dt)
   if(now-lastStats>900){lastStats=now;refreshStats()}
   if(visibleEmotion!==p.emotion){
     visibleEmotion=p.emotion
@@ -289,7 +291,7 @@ if(profile.benchmark){
     const first=frames,t0=performance.now()
     setTimeout(()=>{
       const ms=performance.now()-t0
-      send('benchmark',{fps:+((frames-first)*1000/ms).toFixed(1),duration:Math.round(ms),mode,window:[innerWidth,innerHeight],visible:document.visibilityState,model:!!model,camera:vision.camera.status,version:'0.5.0',error:$('#error').textContent})
+      send('benchmark',{fps:+((frames-first)*1000/ms).toFixed(1),duration:Math.round(ms),mode,window:[innerWidth,innerHeight],visible:document.visibilityState,model:!!model,camera:vision.camera.status,version:'0.6.0',error:$('#error').textContent})
     },4000)
   },1600)
 }

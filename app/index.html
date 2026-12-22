@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="vision.css">
   <link rel="stylesheet" href="chat.css">
+  <link rel="stylesheet" href="voice.css">
 </head>
 <body data-mode="model">
 <div id="shell">
@@ -79,12 +80,38 @@
       <div id="messages" role="log" aria-label="聊天内容"></div>
     </div>
     <div id="chatNotice" role="status" hidden></div>
+    <div id="voiceBar">
+      <button id="talk" aria-describedby="voiceStatus"><i data-i="mic"></i><span>按住说话</span></button>
+      <div id="voiceStatus" role="status">麦克风未授权</div>
+      <button id="voiceStop" hidden title="停止语音与本轮回答" aria-label="停止语音与本轮回答">停止</button>
+      <button id="voiceOptions" title="语音设置" aria-label="语音设置"><i data-i="sound"></i></button>
+    </div>
     <div id="compose">
       <textarea id="question" rows="2" maxlength="1400" aria-label="消息" placeholder="和小星说点什么…" spellcheck="false"></textarea>
       <div><small>Enter 发送　Shift + Enter 换行</small>
         <button id="send" title="发送消息" aria-label="发送消息" disabled><i data-i="send"></i></button>
       </div>
     </div>
+    <section id="voicePane" class="chatPane" hidden>
+      <div class="voiceRow"><h3>语音交互</h3><button id="voiceBack">返回对话</button></div>
+      <p>仅在本窗口前台采集。语音在本机处理，不保存录音。发送后的文字会进入聊天记录。</p>
+      <button id="grantMic">本次允许使用麦克风</button>
+      <label class="voiceRow">输入方式<select id="voiceMode">
+        <option value="hold">按住说话</option><option value="once">单击说一句</option><option value="loop">轮流对话</option>
+      </select></label>
+      <p id="modeHint"></p>
+      <label id="reviewRow" class="voiceRow">发送前先编辑文字<input type="checkbox" id="reviewVoice"></label>
+      <div class="voiceDivider"></div>
+      <label class="voiceRow">中文声线<select id="speaker">
+        <option value="3">小星 · 轻快</option><option value="6">柔和</option><option value="9">明亮</option>
+        <option value="100">小星 · 专属 B（本机）</option><option value="58">男声</option><option value="-1">Windows 中文</option>
+      </select></label>
+      <label class="voiceRow">语速<input id="rate" type="range" min="80" max="130" step="5"><output id="rateLabel"></output></label>
+      <label class="voiceRow">也朗读打字和视觉回复<input type="checkbox" id="readReplies"></label>
+      <p>语音提问默认朗读。视觉回复需在对话偏好中开启，并单独开启摄像头。</p>
+      <div class="voiceRow"><button id="previewVoice">试听声线</button><button id="freeVoice">释放语音模型</button></div>
+      <p id="voiceNote" role="status"></p>
+    </section>
     <section id="historyPane" class="chatPane" hidden>
       <h3>历史记录</h3><p>仅保存在本机，选择一段对话继续。</p>
       <div id="threads"></div>
@@ -159,7 +186,7 @@
     <div id="numbers"></div>
     <div id="ranges"></div>
     <div class="row switchrow"><label for="onTop">桌面陪伴时置顶</label><input id="onTop" type="checkbox" role="switch"></div>
-    <div class="row details"><span>本地保存 · X-01 / 0.5</span><button data-fn="defaults">恢复默认设置</button></div>
+    <div class="row details"><span>本地保存 · X-01 / 0.6</span><button data-fn="defaults">恢复默认设置</button></div>
   </aside>
   <aside hidden id="help" aria-label="操作说明">
     <div class="row"><h2>和小星互动</h2><button data-fn="dismiss" title="关闭说明"><i data-i="close"></i></button></div>
