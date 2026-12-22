@@ -1,3 +1,4 @@
+import {Chat} from './chat.js'
 import {VisionSystem} from './vision.js'
 import {makeModel} from './model.js'
 import {Companion,feelings,defaults,limit} from './mind.js'
@@ -34,6 +35,9 @@ const dimensions=[
 ]
 const statusLabels={energy:'精力',mood:'心情',bond:'亲密度'}
 const vision=new VisionSystem(profile,mind,toast,scheduleSave)
+const chat=new Chat(mind,toast)
+await chat.init()
+vision.onSignal=signal=>chat.onVision(signal)
 function save(){send('save',{...mind.snapshot(),vision:vision.config});mind.dirty=false}
 function scheduleSave(){clearTimeout(saveTimer);saveTimer=setTimeout(save,280)}
 function showRange(key){
@@ -49,6 +53,7 @@ function showPanel(id){
   const open=id&&$('#'+id).hidden
   for(const item of all('aside'))item.hidden=!(open&&item.id===id)
   vision.updateLayout()
+  chat.layout()
   settingsOpen=!!open;lastMotion=performance.now()
   if(open){body.classList.remove('quiet');$('#'+id).scrollTop=0}
 }
@@ -72,6 +77,7 @@ function run(action){
   switch(action){
     case 'dismiss':showPanel();break
     case 'stats':case 'settings':showPanel('drawer');break
+    case 'chat':if(mode==='pet')send('open-chat');else showPanel('chat');break
     case 'vision':showPanel('vision');break
     case 'help':showPanel('help');break
     case 'wave':interact('wave');break
@@ -103,7 +109,8 @@ function setMode(id){
   showPanel();pass(false);mind.leave();resetView();rotation=vertical=0;zoom=1
   for(const b of all('nav button'))b.setAttribute('aria-pressed',b.dataset.mode===mode)
   resize()
-  if(id==='pet')toast('右键菜单 · 按住拖动',2200)
+  if(id==='pet'){toast('右键菜单 · 按住拖动',2200);chat.pet()}
+  else $('#speech').hidden=true
   if(id==='face')toast('移至上沿或按 Tab 显示工具栏',1800)
   lastMotion=performance.now()
 }
@@ -149,7 +156,7 @@ function pointer(x,y,at,dx,dy){
   lastHover=at
   const h=hit(x,y)
   if(side){
-    const overTools=x>1-44/width&&x<=1&&y<=1&&y>1-123/height||vision.active&&x>=0&&x<115/width&&y>=0&&y<36/height
+    const overTools=!$('#speech').hidden&&y>.6&&y<=1&&x>0&&x<1||x>1-44/width&&x<=1&&y<=1&&y>1-155/height||vision.active&&x>=0&&x<115/width&&y>=0&&y<36/height
     const near=!!h||overTools
     body.classList.toggle('near',near);pass(!near)
   }
@@ -167,6 +174,7 @@ function relative(ev){
 }
 window.star.listen((action,v)=>{
   if(action==='mode')setMode(v)
+  if(action==='chat'&&$('#chat').hidden)showPanel('chat')
   if(action==='vision')showPanel('vision')
   if(action==='stop-camera'&&vision.active)vision.camera.stop()
   if(action==='settings'||action==='wave')run(action)
@@ -181,7 +189,7 @@ window.star.listen((action,v)=>{
   }
 })
 document.addEventListener('pointerdown',e=>{
-  if(e.target.closest('aside,.toolbar,[data-fn],#cameraLed')||!$('#vision').hidden)return
+  if(e.target.closest('aside,.toolbar,[data-fn],#cameraLed')||!$('#vision').hidden||!$('#chat').hidden)return
   if(settingsOpen){showPanel();e.preventDefault()}
 },true)
 stage.onpointerdown=e=>{
@@ -219,13 +227,15 @@ stage.onwheel=e=>{
   if(mode==='pet')send('pet-size',petSize-Math.sign(e.deltaY)*18)
   else if(mode==='model')targetZoom=limit(targetZoom*Math.exp(-e.deltaY*.001),.72,1.95)
 }
-window.addEventListener('contextmenu',e=>{e.preventDefault();send('menu')})
+window.addEventListener('contextmenu',e=>{e.preventDefault();if(!e.target.closest('#chat'))send('menu')})
 window.addEventListener('pointermove',e=>{
   if(mode==='face'&&(e.clientY<74||e.clientY>innerHeight-100)){
     body.classList.remove('quiet');lastMotion=performance.now()
   }
 })
 window.addEventListener('keydown',e=>{
+  if(e.isComposing||e.keyCode===229)return
+  if(e.key!=='Escape'&&e.target.matches('textarea,input,select,[contenteditable=true]'))return
   if(e.repeat||e.ctrlKey||e.altKey||e.metaKey)return
   if(e.key==='Tab'){lastMotion=performance.now();body.classList.remove('quiet');return}
   if(e.key==='Escape'){
@@ -235,7 +245,7 @@ window.addEventListener('keydown',e=>{
     return
   }
   if(e.key.toLowerCase()==='v'){if(mode==='pet'){send('mode','model');setTimeout(()=>run('vision'),190)}else run('vision');return}
-  if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return
+  if(e.key.toLowerCase()==='c'){run('chat');return}
   const id={'1':'model','2':'pet','3':'face'}[e.key]
   if(id){send('mode',id);return}
   const fn={' ':'wave',r:'reset',s:'settings',h:'help',f11:'fullscreen'}[e.key.toLowerCase()]
@@ -279,11 +289,11 @@ if(profile.benchmark){
     const first=frames,t0=performance.now()
     setTimeout(()=>{
       const ms=performance.now()-t0
-      send('benchmark',{fps:+((frames-first)*1000/ms).toFixed(1),duration:Math.round(ms),mode,window:[innerWidth,innerHeight],visible:document.visibilityState,model:!!model,camera:vision.camera.status,version:'0.4.0',error:$('#error').textContent})
+      send('benchmark',{fps:+((frames-first)*1000/ms).toFixed(1),duration:Math.round(ms),mode,window:[innerWidth,innerHeight],visible:document.visibilityState,model:!!model,camera:vision.camera.status,version:'0.5.0',error:$('#error').textContent})
     },4000)
   },1600)
 }
 if(profile.testing){
-  window.testStar={mind,model,vision,interact,select,hit,render,get frames(){return frames},get view(){return [rotation,vertical,zoom]}}
+  window.testStar={mind,model,chat,vision,interact,select,hit,render,get frames(){return frames},get view(){return [rotation,vertical,zoom]}}
 }
 requestAnimationFrame(render)

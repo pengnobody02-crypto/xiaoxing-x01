@@ -169,10 +169,13 @@ export class VisionSystem{
         this.lastPose=g;this.poseTime=t
         if(g==='palm')this.pauseUntil=t+4
         this.mind.react(g);this.persist()
+        if(g!=='palm')this.onSignal?.(g)
         if(!visible($('vision')))this.toast(g==='palm'?'已暂停跟随 4 秒':names[g],1350)
       }
     }
-    if(signal&&t>=this.pauseUntil&&t-this.poseTime>2.3&&this.mind.selection==='auto')this.mind.react(signal)
+    if(signal&&t>=this.pauseUntil&&t-this.poseTime>2.3&&this.mind.selection==='auto'){
+      this.mind.react(signal);this.onSignal?.(signal)
+    }
     this.batch=msg
     this.metrics={faces:faces.length,fps,score:active?.score||this.tracker.candidate?.score||0,
       ms:this.metrics.ms ? .8*this.metrics.ms+.2*msg.ms : msg.ms}

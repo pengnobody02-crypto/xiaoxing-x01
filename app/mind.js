@@ -89,6 +89,15 @@ export class Companion{
     this.stats.bond=limit(this.stats.bond+bond,0,100)
     this.stats.mood=limit(this.stats.mood+bond*2,0,100)
   }
+  express(emotion,action='none',duration=4){
+    if(this.selection!=='auto'||!ids.slice(1).includes(emotion))return
+    this.quiet=0;this.endEvent=0;this.temporary=emotion;this.until=this.t+duration
+    this.nextEvent=this.t+9
+    if(action==='wave')this.waveAt=this.t
+    if(action==='jump')this.jumpAt=this.t
+    if(action==='tilt')this.peaceAt=this.t
+    if(action==='nod')this.nodAt=this.t
+  }
   snapshot(){return {stats:{...this.stats},settings:{...this.settings}}}
   // A snapshot of targets from any future sensor should be normalized to [-1,1].
   tick(seconds){
@@ -141,7 +150,8 @@ export class Companion{
     p.reach=smooth(p.reach,.3*w.happy+.34*w.wow+.09*w.love+.5*w.angry,7,dt)
     p.bounce=j>0&&j<.39?.104*4*(j/.39)*(1-j/.39):0
     p.tilt=smooth(p.tilt,-.116*w.curious+.146*w.thinking-.14*w.love+.068*w.sad+.095*w.sleep+.024*Math.sin(now*1.63)+.035*p.lookX,6,dt)
-    p.nod=smooth(p.nod,.14*w.sleep+.062*w.sad-.08*w.wow+.02*p.breath+.061*w.happy*Math.sin(now*5)-.046*p.yawn,6,dt)
+    const nod=Math.sin(Math.PI*limit((now-(this.nodAt??-5))/.8))**2
+    p.nod=smooth(p.nod,.32*nod+.14*w.sleep+.062*w.sad-.08*w.wow+.02*p.breath+.061*w.happy*Math.sin(now*5)-.046*p.yawn,6,dt)
     const sag=.95*w.sleep+.67*w.sad-.19*w.wow
     p.leftEar=smooth(p.leftEar,.31+sag+.1*w.thinking+.07*Math.sin(now*2)+.131*w.happy*Math.sin(12*now),9,dt)
     p.rightEar=smooth(p.rightEar,-1.06-.21*sag+.67*w.wow+.44*w.angry+.52*w.thinking+.18*w.happy+.058*Math.cos(now*2.6),9,dt)
