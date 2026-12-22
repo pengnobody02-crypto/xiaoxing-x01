@@ -5,6 +5,7 @@ const home='star://x01/index.html'
 const types={'.wasm':'application/wasm','.js':'text/javascript','.html':'text/html; charset=utf-8','.css':'text/css','.png':'image/png','.jpg':'image/jpeg'}
 const assets=new Set(['index.html','chat.css','chat.js','ui.js','style.css','vision.js','vision.css','vision-worker.js',
   'voice.js','voice-audio.js','voice-capture.js','voice.css','memory.js','memory.css',
+  'wake.js','companion.js','companion.css',
   'camera.js','tracking.js','gestures.js','lab.js','icons.js','model.js','mind.js','face.js','star.png',
   'vendor/three.module.min.js','vendor/three.core.min.js','vendor/vision/vision_bundle.js',
   'vendor/vision/wasm/vision_wasm_internal.js','vendor/vision/wasm/vision_wasm_internal.wasm',
@@ -12,7 +13,7 @@ const assets=new Set(['index.html','chat.css','chat.js','ui.js','style.css','vis
 protocol.registerSchemesAsPrivileged([{scheme:'star',privileges:{
   standard:true,secure:true,supportFetchAPI:true,corsEnabled:true,stream:true
 }}])
-function local(session,getWin,testing){
+function local(session,getWin,testing,onWake){
   protocol.handle('star',async req=>{
     const u=new URL(req.url),f=u.pathname.slice(1)
     const sample=testing&&/^samples\/(portrait|thumb_up|right_hands|victory)\.jpg$/.test(f)
@@ -23,10 +24,20 @@ function local(session,getWin,testing){
         'X-Content-Type-Options':'nosniff','Cache-Control':'no-store'}})
     }catch{return new Response(null,{status:404})}
   })
-  let video=false,audio=false
+  let video=false,audio=false,wake=false
   const trusted=w=>!!w&&getWin()?.webContents===w&&w.getURL()===home
   const foreground=()=>!testing&&getWin()?.isFocused()&&!getWin().isMinimized()
-  const allowed=type=>type==='video'?video:type==='audio'&&audio&&foreground()
+  const allowed=type=>type==='video'?video:type==='audio'&&
+    ((audio&&foreground())||(wake&&getWin()?.isVisible()&&!getWin().isMinimized()))
+  function access(on){
+    wake=on
+    onWake(wake)
+    return wake
+  }
+  ipcMain.handle('wake-access',(ev,want)=>{
+    if(!trusted(ev.sender)||ev.senderFrame!==ev.sender.mainFrame)return false
+    return access(want===true&&!audio&&foreground()&&getWin().isVisible())
+  })
   ipcMain.handle('video', (ev,want)=>{
     if(!trusted(ev.sender)||ev.senderFrame!==ev.sender.mainFrame)return false
     video=want===true
@@ -34,7 +45,7 @@ function local(session,getWin,testing){
   })
   ipcMain.handle('audio',(ev,want)=>{
     if(!trusted(ev.sender)||ev.senderFrame!==ev.sender.mainFrame)return false
-    audio=want===true&&foreground()
+    audio=want===true&&!wake&&foreground()
     return audio
   })
   session.setPermissionCheckHandler((wc,permission,origin,details)=>{
@@ -46,6 +57,6 @@ function local(session,getWin,testing){
     reply(!!(trusted(wc)&&permission==='media'&&details.isMainFrame!==false&&
       details.requestingUrl===home&&Array.isArray(t)&&t.length===1&&allowed(t[0])))
   })
-  return (onlyAudio=false)=>{audio=false;if(!onlyAudio)video=false}
+  return (onlyAudio=false)=>{audio=false;if(!onlyAudio){video=false;access(false)}}
 }
 module.exports={local,home}

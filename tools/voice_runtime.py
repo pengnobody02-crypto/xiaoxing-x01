@@ -1,5 +1,6 @@
 """Install local Windows x64 speech components. Python 3.11+; no global packages."""
 from pathlib import Path
+import argparse
 import shutil
 import tarfile
 import urllib.request
@@ -12,6 +13,8 @@ PACKAGES = {
     'sherpa-onnx-win-x64': 'c06fd841b2b3c62b2c4f31b47a5262c4924d30872c2f4b6ba415f8cc40e44cee',
 }
 MODELS = [
+    ('kws-models', 'sherpa-onnx-kws-zipformer-zh-en-3M-2025-12-20', 32885699,
+     '68447f4fbc67e70eee3a93961f36e81e98f47aef73ce7e7ca00885c6cd3616a6'),
     ('asr-models', 'sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17', 163002883,
      '7d1efa2138a65b0b488df37f8b89e3d91a60676e416f515b952358d83dfd347e'),
     ('tts-models', 'kokoro-int8-multi-lang-v1_1', 147052523,
@@ -31,9 +34,9 @@ def extract(archive, top, dest):
             with tar.extractfile(m) as src, file.open('wb') as out:
                 shutil.copyfileobj(src, out)
 
-def install():
+def install(wake_only=False):
     VOICE.mkdir(exist_ok=True, parents=True)
-    for name, digest in PACKAGES.items():
+    for name, digest in (() if wake_only else PACKAGES.items()):
         filename = f'{name}-{VERSION}.tgz'
         archive = VOICE / filename
         if not archive.exists():
@@ -49,6 +52,8 @@ def install():
         extract(archive, 'package', VOICE / 'node_modules' / name)
         print('installed', name)
     for tag, name, size, digest in MODELS:
+        if wake_only and tag != 'kws-models':
+            continue
         filename = name + '.tar.bz2'
         url = f'https://github.com/k2-fsa/sherpa-onnx/releases/download/{tag}/{filename}'
         archive = download(VOICE, filename, [url], size, digest, workers=6)
@@ -56,4 +61,6 @@ def install():
         print('installed', name)
 
 if __name__ == '__main__':
-    install()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--wake-only', action='store_true', help='Only add the keyword model to V0.7.')
+    install(parser.parse_args().wake_only)

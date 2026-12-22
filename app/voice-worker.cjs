@@ -5,7 +5,7 @@ const path=require('node:path')
 const asr='sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17/'
 const tts='kokoro-int8-multi-lang-v1_1/'
 const runtime={numThreads:4,provider:'cpu',debug:0}
-let recognizer,speaker,customSpeaker,customReference
+let recognizer,speaker,customSpeaker,customReference,keyword
 const sherpa=()=>require(path.resolve('node_modules/sherpa-onnx-node'))
 function listen(){
   return recognizer??=new (sherpa().OfflineRecognizer)({
@@ -58,7 +58,12 @@ function talkCustom(){
     }},maxNumSentences:1
   })
 }
-function run({action,samples,text,sid,speed}){
+function run({action,samples,text,sid,speed,reset}){
+  if(action==='keyword'){
+    keyword??=new (require('./keyword.cjs').Keyword)()
+    if(reset)keyword.reset()
+    return {hit:samples?keyword.feed(samples):''}
+  }
   if(action==='recognize'){
     const model=listen(),stream=model.createStream()
     stream.acceptWaveform({sampleRate:16000,samples})

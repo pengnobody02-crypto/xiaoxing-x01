@@ -1,3 +1,4 @@
+import {Care} from './companion.js'
 import {Chat} from './chat.js'
 import {VisionSystem} from './vision.js'
 import {makeModel} from './model.js'
@@ -36,9 +37,10 @@ const dimensions=[
 const statusLabels={energy:'精力',mood:'心情',bond:'亲密度'}
 const vision=new VisionSystem(profile,mind,toast,scheduleSave)
 const chat=new Chat(mind,toast,profile,scheduleSave)
+const care=new Care(chat,profile,scheduleSave)
 await chat.init()
 vision.onSignal=signal=>chat.onVision(signal)
-function save(){send('save',{...mind.snapshot(),vision:vision.config,voice:chat.voice.config});mind.dirty=false}
+function save(){send('save',{...mind.snapshot(),vision:vision.config,voice:chat.voice.config,companion:care.config});mind.dirty=false}
 function scheduleSave(){clearTimeout(saveTimer);saveTimer=setTimeout(save,280)}
 function showRange(key){
   const el=$('#range-'+key),x=key==='size'?petSize:settings[key]
@@ -76,6 +78,7 @@ function resetView(){targetRot=0;targetVertical=0;targetZoom=1}
 function run(action){
   switch(action){
     case 'dismiss':showPanel();break
+    case 'companion':showPanel('companion');break
     case 'stats':case 'settings':showPanel('drawer');break
     case 'chat':if(mode==='pet')send('open-chat');else showPanel('chat');break
     case 'vision':showPanel('vision');break
@@ -85,6 +88,7 @@ function run(action){
     case 'back':send('mode','model');break
     case 'pin':send('pin',!pinned);break
     case 'defaults':
+      care.reset()
       Object.assign(settings,defaults);send('pet-size',318);send('pin',true)
       dimensions.forEach(([k])=>showRange(k));save();toast('已恢复设置，保留互动记录');break
     case 'quit':save();send('quit');break
@@ -157,7 +161,7 @@ function pointer(x,y,at,dx,dy){
   const h=hit(x,y)
   if(side){
     const overTools=!$('#speech').hidden&&y>.6&&y<=1&&x>0&&x<1||x>1-44/width&&x<=1&&y<=1&&y>1-155/height||vision.active&&x>=0&&x<115/width&&y>=0&&y<36/height
-    const near=!!h||overTools
+    const near=!!h||overTools||(!$('#wakeLed').hidden&&x>=0&&x<150/width&&y>=0&&y<68/height)
     body.classList.toggle('near',near);pass(!near)
   }
   stage.classList.toggle('touching',h==='head')
@@ -177,7 +181,7 @@ window.star.listen((action,v)=>{
   if(action==='chat'&&$('#chat').hidden)showPanel('chat')
   if(action==='vision')showPanel('vision')
   if(action==='stop-camera'&&vision.active)vision.camera.stop()
-  if(action==='settings'||action==='wave')run(action)
+  if(action==='settings'||action==='wave'||action==='companion')run(action)
   if(action==='pinned'){pinned=v;updatePin()}
   if(action==='size'){petSize=v;showRange('size')}
   if(action==='full'){body.classList.toggle('full',!!v);setTimeout(resize,50)}
@@ -189,7 +193,7 @@ window.star.listen((action,v)=>{
   }
 })
 document.addEventListener('pointerdown',e=>{
-  if(e.target.closest('aside,.toolbar,[data-fn],#cameraLed')||!$('#vision').hidden||!$('#chat').hidden)return
+  if(e.target.closest('aside,.toolbar,[data-fn],#cameraLed,#wakeLed')||!$('#vision').hidden||!$('#chat').hidden)return
   if(settingsOpen){showPanel();e.preventDefault()}
 },true)
 stage.onpointerdown=e=>{
@@ -239,6 +243,7 @@ window.addEventListener('keydown',e=>{
   if(e.repeat||e.ctrlKey||e.altKey||e.metaKey)return
   if(e.key==='Tab'){lastMotion=performance.now();body.classList.remove('quiet');return}
   if(e.key==='Escape'){
+    if(chat.voice.wake.session){chat.voice.wake.off();return}
     if(chat.voice.active){chat.voice.stop(true);return}
     if(settingsOpen)showPanel()
     else if(mode!=='model')send('mode','model')
@@ -291,11 +296,11 @@ if(profile.benchmark){
     const first=frames,t0=performance.now()
     setTimeout(()=>{
       const ms=performance.now()-t0
-      send('benchmark',{fps:+((frames-first)*1000/ms).toFixed(1),duration:Math.round(ms),mode,window:[innerWidth,innerHeight],visible:document.visibilityState,model:!!model,camera:vision.camera.status,version:'0.7.0',error:$('#error').textContent})
+      send('benchmark',{fps:+((frames-first)*1000/ms).toFixed(1),duration:Math.round(ms),mode,window:[innerWidth,innerHeight],visible:document.visibilityState,model:!!model,camera:vision.camera.status,version:'0.8.0',error:$('#error').textContent})
     },4000)
   },1600)
 }
 if(profile.testing){
-  window.testStar={mind,model,chat,vision,interact,select,hit,render,get frames(){return frames},get view(){return [rotation,vertical,zoom]}}
+  window.testStar={mind,model,chat,vision,care,interact,select,hit,render,get frames(){return frames},get view(){return [rotation,vertical,zoom]}}
 }
 requestAnimationFrame(render)

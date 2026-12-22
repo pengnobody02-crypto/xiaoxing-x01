@@ -1,18 +1,19 @@
 'use strict'
-const {app,BrowserWindow,ipcMain,session,screen,Menu,dialog}=require('electron')
+const {app,BrowserWindow,ipcMain,session,screen,Menu,dialog,Tray,powerMonitor}=require('electron')
 const fs=require('node:fs'), path=require('node:path')
 const root=path.resolve(__dirname,'..')
 const {local,home}=require('./local.cjs')
 const {Brain}=require('./brain.cjs')
 const {Speech}=require('./voice.cjs')
 const testing=process.argv.includes('--selftest')
+const wakeTest=testing&&process.argv.includes('--wake-test')
 const memoryTest=testing&&process.argv.includes('--memory-test')
 const voiceTest=testing&&process.argv.includes('--voice-test')
 const chatTest=testing&&process.argv.includes('--chat-test')
 const visionTest=testing&&process.argv.includes('--vision-test')
 const cameraTest=visionTest&&process.argv.includes('--camera-check')
 const benchmark=!testing&&process.argv.includes('--verify-launch')
-const base=path.join(root,memoryTest?'tests/memory-results':voiceTest?'tests/voice-results':chatTest?'tests/chat-results':visionTest?'tests/vision-results':testing?'tests/result':'data')
+const base=path.join(root,wakeTest?'tests/wake-results':memoryTest?'tests/memory-results':voiceTest?'tests/voice-results':chatTest?'tests/chat-results':visionTest?'tests/vision-results':testing?'tests/result':'data')
 const cache=path.join(process.env.LOCALAPPDATA||app.getPath('appData'),'LittleStar-X01',testing?'test':'desktop')
 fs.mkdirSync(cache,{recursive:true});fs.mkdirSync(base,{recursive:true})
 app.setPath('userData',cache)
@@ -121,7 +122,7 @@ function handle(action,v){
       if(mode==='pet')win.setAlwaysOnTop(pinned,'floating')
       notify('pinned',pinned);save();break
     case 'save':
-      if(v&&typeof v==='object'){state={settings:v.settings,stats:v.stats,vision:v.vision,voice:v.voice,last:Date.now()};save()}
+      if(v&&typeof v==='object'){state={settings:v.settings,stats:v.stats,vision:v.vision,voice:v.voice,companion:v.companion,last:Date.now()};save()}
       break
     case 'open-chat':if(mode==='pet')switchMode('model');notify('chat');break
     case 'ready':if(!testing){win.show();if(process.argv.includes('--vision-panel'))notify('vision');if(process.argv.includes('--chat-panel'))notify('chat')}break
@@ -139,6 +140,7 @@ function handle(action,v){
         {label:'视觉感知    V',click:()=>{if(mode==='pet')switchMode('model');notify('vision')}},
         {label:'关闭摄像头',click:()=>notify('stop-camera')},
         {label:'停止语音',click:()=>notify('stop-voice')},
+        {label:'唤醒与陪伴',click:()=>{if(mode==='pet')switchMode('model');notify('companion')}},
         {label:'偏好设置',click:()=>{if(mode==='pet')switchMode('model');notify('settings')}},
         {type:'separator'},{label:'退出小星',click:()=>win.close()}
       ]).popup({window:win})
@@ -149,7 +151,21 @@ if(!app.requestSingleInstanceLock()){app.quit()}else{
   app.on('second-instance',()=>{if(win){switchMode('model');win.restore();win.show();win.focus()}})
   app.on('window-all-closed',()=>app.quit())
   app.whenReady().then(async()=>{
-    const revoke=local(session.defaultSession,()=>win,testing)
+    const detector=new Speech()
+    let tray=null,awake=false,locked=false
+    const revoke=local(session.defaultSession,()=>win,testing,onWake)
+    function onWake(on){
+      awake=on
+      if(!on){
+        detector.close()
+        tray?.destroy();tray=null
+      }else if(!tray){
+        tray=new Tray(path.join(__dirname,'star.ico'))
+        tray.setToolTip('小星 · 麦克风唤醒中，单击停止')
+        tray.on('click',()=>notify('stop-voice'))
+        tray.setContextMenu(Menu.buildFromTemplate([{label:'关闭麦克风唤醒',click:()=>notify('stop-voice')}]))
+      }
+    }
     session.defaultSession.webRequest.onBeforeRequest({urls:['http://*/*','https://*/*','wss://*/*','ws://*/*']},(_,cb)=>cb({cancel:true}))
     const area=screen.getPrimaryDisplay().workArea
     const width=Math.min(1100,area.width-28),height=Math.min(810,area.height-30)
@@ -169,6 +185,28 @@ if(!app.requestSingleInstanceLock()){app.quit()}else{
     win.webContents.on('render-process-gone',(_ev,info)=>{if(info.reason!=='clean-exit'&&!testing)dialog.showErrorBox('小星未能显示','请重新打开小星，错误信息为 '+info.reason)})
     const brain=new Brain(base,(kind,data)=>notify('ai-'+kind,data))
     const speech=new Speech()
+    const trusted=ev=>win&&ev.sender===win.webContents&&ev.senderFrame===ev.sender.mainFrame&&ev.sender.getURL()===home
+    ipcMain.handle('keyword',async(ev,samples,reset)=>{
+      if(!trusted(ev)||locked||(!awake&&!wakeTest)||detector.pending.size>=2)return {error:true}
+      if(samples!=null&&(!(samples instanceof Float32Array)||samples.length!==1280||
+        !samples.every(v=>Number.isFinite(v)&&Math.abs(v)<=1)))return {error:true}
+      try{return await detector.native({action:'keyword',samples,reset:reset===true})}
+      catch{return {error:true}}
+    })
+    ipcMain.handle('presence',(ev,personal)=>{
+      if(!trusted(ev)||locked||win.isMinimized()||(!testing&&!win.isVisible()))return null
+      // Only pass a broad topic to bubbles. Never expose a stored note on the desktop.
+      let topic=''
+      if(personal===true&&brain.memory.enabled){
+        for(const item of brain.memory.items){
+          if(item.kind!=='goal')continue
+          if(/考研|备考|研究生/.test(item.text)){topic='exam';break}
+          if(/python|编程/i.test(item.text)){topic='python';break}
+          if(/学习|复习/.test(item.text)){topic='study';break}
+        }
+      }
+      return {idle:testing?0:powerMonitor.getSystemIdleTime(),topic}
+    })
     ipcMain.handle('voice',(ev,action,data)=>{
       if(win&&ev.sender===win.webContents&&ev.senderFrame===ev.sender.mainFrame&&ev.sender.getURL()===home)
         return speech.command(action,data)
@@ -181,9 +219,13 @@ if(!app.requestSingleInstanceLock()){app.quit()}else{
         return brain.command(action,data)
       }
     })
-    app.once('before-quit',()=>{brain.close();speech.close()})
+    app.once('before-quit',()=>{revoke();brain.close();speech.close()})
     win.on('blur',()=>{stopDrag();revoke(true);notify('blur-voice')})
-    win.on('minimize',()=>{revoke();notify('stop-camera');notify('stop-voice')})
+    const rest=()=>{revoke();notify('stop-camera');notify('stop-voice')}
+    win.on('minimize',rest);win.on('hide',rest)
+    powerMonitor.on('lock-screen',()=>{locked=true;rest()})
+    powerMonitor.on('unlock-screen',()=>{locked=false})
+    powerMonitor.on('suspend',rest)
     win.webContents.on('did-start-navigation',()=>{revoke();speech.close()})
     win.webContents.on('render-process-gone',()=>{revoke();speech.close()})
     win.on('close',()=>{revoke();stopDrag();save()})
@@ -193,7 +235,8 @@ if(!app.requestSingleInstanceLock()){app.quit()}else{
     ipcMain.on('control',(ev,k,v)=>{if(win&&ev.sender===win.webContents)handle(k,v)})
     win.webContents.on('before-input-event',(ev,input)=>{
       if(input.type==='keyDown'&&input.key==='Escape'&&!input.isAutoRepeat){
-        if(mode==='pet'){switchMode(previousMode);ev.preventDefault()}
+        if(awake){notify('stop-voice');ev.preventDefault()}
+        else if(mode==='pet'){switchMode(previousMode);ev.preventDefault()}
         else if(beforeFull||win.isFullScreen()){exitFull();ev.preventDefault()}
       }
     })
@@ -203,7 +246,8 @@ if(!app.requestSingleInstanceLock()){app.quit()}else{
       notify('pointer',[(x-b.x)/b.width,(y-b.y)/b.height])
     },50)
     await win.loadURL(home)
-    if(memoryTest)await require('../tests/memory-test.cjs')({win,base,app,brain})
+    if(wakeTest)await require('../tests/wake-test.cjs')({win,base,app,brain,speech,detector,notify})
+    else if(memoryTest)await require('../tests/memory-test.cjs')({win,base,app,brain})
     else if(voiceTest)await require('../tests/voice-test.cjs')({win,base,app,handle,brain,speech})
     else if(chatTest)await require('../tests/chat-test.cjs')({win,base,app,handle,brain})
     else if(visionTest)await require('../tests/vision-test.cjs')({win,base,app,handle,profile,cameraTest})
