@@ -1,5 +1,6 @@
 import {icon} from './icons.js'
 import {Voice} from './voice.js'
+import {MemoryPanel} from './memory.js'
 const $=id=>document.getElementById(id)
 const call=window.star.chat
 const create=(tag,cls,text)=>{
@@ -53,6 +54,7 @@ export class Chat{
   constructor(mind,toast,profile,save){
     this.mind=mind;this.toast=toast;this.busy=false;this.last=''
     this.voice=new Voice(this,profile,save)
+    this.memory=new MemoryPanel(this)
   }
   async init(){
     const input=$('question')
@@ -108,7 +110,7 @@ export class Chat{
     $('send').setAttribute('aria-label',$('send').title)
     $('send').classList.toggle('stop',this.busy)
     $('send').innerHTML=this.busy?'<span></span>':icon('send',20)
-    $('newChat').disabled=$('history').disabled=this.busy
+    $('newChat').disabled=$('history').disabled=$('memory').disabled=this.busy
   }
   layout(){
     const open=!$('chat').hidden
@@ -124,13 +126,14 @@ export class Chat{
   pane(id){
     if(id||$('chat').hidden||!$('voicePane').hidden)this.voice.stop()
     $('confirmChat').hidden=true
-    const controls={historyPane:'history',prefsPane:'customize',voicePane:'voiceOptions'}
+    const controls={historyPane:'history',prefsPane:'customize',voicePane:'voiceOptions',memoryPane:'memory'}
     for(const [key,button] of Object.entries(controls)){
       const panel=$(key)
       panel.hidden=key!==id||!panel.hidden
       $(button).setAttribute('aria-pressed',!panel.hidden)
     }
-    if(!$('prefsPane').hidden){
+    if(!$('memoryPane').hidden)this.memory.open()
+    else if(!$('prefsPane').hidden){
       const p=this.data.prefs
       $('nickname').value=p.nickname;$('persona').value=p.style;$('extra').value=p.extra
       $('visionTalk').checked=p.vision;$('brief').checked=p.brief
@@ -139,6 +142,7 @@ export class Chat{
   confirm(action,id){
     $('confirmChat').hidden=false
     $('confirmChat').querySelector('strong').textContent=action==='clear'?'清空当前对话？':'删除这段对话？'
+    $('confirmChat').querySelector('p').textContent='这项操作无法撤销。单独保存的记忆不会删除。'
     $('yesDelete').onclick=()=>this.update(action,id)
     $('noDelete').focus()
   }
@@ -152,6 +156,7 @@ export class Chat{
   }
   render(data){
     this.data=data
+    this.memory.status(data.memory)
     $('threads').replaceChildren()
     for(const t of data.threads){
       const row=create('div','thread'),entry=create('button','',t.title)
@@ -198,15 +203,16 @@ export class Chat{
     }finally{this.sending=false}
   }
   onVision(name){
-    if(!this.busy&&!this.sending&&!this.voice.active&&this.data.prefs.vision&&$('question').value===''&&$('historyPane').hidden&&$('prefsPane').hidden&&$('voicePane').hidden){
+    if(!this.busy&&!this.sending&&!this.voice.active&&this.data.prefs.vision&&$('question').value===''&&!document.querySelector('.chatPane:not([hidden])')){
       call('event',name)
     }
   }
-  start({question,event}){
+  start({question,event,recalled}){
     this.busy=true;this.event=event;this.question=question;this.answer='';this.pose=null
     this.voice.start({question,event})
     this.controls();this.notice(this.data.storage)
     if(event)return
+    this.memory.start(recalled)
     this.last=''
     this.mind.express('thinking','none',120)
     $('hello').hidden=true

@@ -1,0 +1,34 @@
+#memory{position:relative}
+#memory.enabled:after{content:"";position:absolute;top:4px;right:4px;width:6px;height:6px;border-radius:50%;background:#10af93;box-shadow:0 0 0 2px white}
+#memoryHint,.memRow,.memTabs{display:flex;align-items:center;gap:8px}
+#memoryHint{margin:6px 16px 0;padding:5px 10px;border-radius:12px;background:#e3f6f3;color:#11695f;font-size:12px}
+#reviewNote{flex:1;justify-content:flex-start;text-align:left}
+#skipNote{width:24px;height:24px}
+#memoryPane{line-height:1.6}
+.memRow{justify-content:space-between}
+#memoryPane button{font-size:13px;border-radius:10px;padding:6px 10px;color:#2463bc}
+#memoryPane button:hover{background:#e8f0ff}
+#memoryPane .memIntro,#memGrowth{border-radius:16px;margin:12px 0 15px;padding:13px 14px;background:linear-gradient(108deg,#e5efff,#e5f8f5)}
+#memoryPane p{margin:6px 0 0;color:#536c8f}
+#memoryPane #memorySwitch{position:relative;background:#b1c2d8;width:40px;height:23px;border-radius:20px}
+#memorySwitch:before{content:"";position:absolute;left:3px;width:17px;height:17px;border-radius:50%;background:white;transition:transform .15s}
+#memoryPane #memorySwitch[aria-checked=true]{background:#098778}
+#memorySwitch[aria-checked=true]:before{transform:translateX(17px)}
+.memTabs{background:#e8eff9;padding:3px;gap:1px;border-radius:12px}
+#memoryPane .memTabs button{color:#496280;font-size:12px}
+#memoryPane .memTabs [aria-pressed=true]{color:#1d62bf;background:white;box-shadow:0 2px 5px #2b467013}
+#memRows{margin:12px 0}
+.memEntry{border-radius:14px;border:1px solid #dce7f5;margin:8px 0;background:white;padding:9px 13px 13px;overflow-wrap:anywhere;user-select:text}
+.memEntry.daily{background:#f0f6fc;font-size:13px}
+.memEntry strong{margin-right:auto;font-size:12px;font-weight:500;color:#477099}
+#memoryPane .memEntry button{font-size:12px;padding:3px 4px}
+#memoryPane .memEntry button:last-child,#memoryPane #memClear{color:#aa4051}
+#memoryPane #memClear{background:#ffedf0;font-size:12px}
+#memoryPane .memEmpty{padding:17px;border:1px dashed #c8d8ed;border-radius:14px}
+#memoryPane .memFoot{margin-top:15px}
+#memEditor :is(textarea,select){margin-top:6px;border:1px solid #c9daee;border-radius:12px;background:#fff;padding:10px}
+#memEditor .memRow,#memConfirm .memRow{margin-top:20px;justify-content:flex-end}
+#memoryPane #memSave,#memoryPane #memAdd{color:white;background:var(--blue)}
+#memoryPane #memYes{color:white;background:#b83850}
+#memoryPane #memNotice{color:#ac354c}
+@media(max-width:800px){#chat .chatTop{padding-inline:12px}#chat .chatTop button{width:29px}#memoryPane{padding:12px 14px}}

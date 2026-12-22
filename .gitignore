@@ -4,6 +4,7 @@
 *.gguf
 /tests/chat-results/
 /tests/voice-results/
+/tests/memory-results/
 /备份/
 /tests/fixtures/
 /tests/result/

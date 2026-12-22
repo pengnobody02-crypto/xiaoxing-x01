@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="vision.css">
   <link rel="stylesheet" href="chat.css">
+  <link rel="stylesheet" href="memory.css">
   <link rel="stylesheet" href="voice.css">
 </head>
 <body data-mode="model">
@@ -63,6 +64,7 @@
       <div class="chatName"><h2>和小星聊聊</h2><small id="aiStatus" role="status">本地模型未加载</small></div>
       <button id="newChat" title="新对话" aria-label="新对话"><i data-i="plus"></i></button>
       <button id="history" title="历史记录" aria-label="历史记录"><i data-i="history"></i></button>
+      <button id="memory" title="记忆与成长" aria-label="记忆与成长"><i data-i="book"></i></button>
       <button id="customize" title="对话偏好" aria-label="对话偏好"><i data-i="sliders"></i></button>
       <button data-fn="dismiss" title="收起对话"><i data-i="close"></i></button>
     </div>
@@ -80,6 +82,10 @@
       <div id="messages" role="log" aria-label="聊天内容"></div>
     </div>
     <div id="chatNotice" role="status" hidden></div>
+    <div id="memoryHint" hidden>
+      <button id="reviewNote"></button>
+      <button id="skipNote" title="忽略本次建议" aria-label="忽略本次建议"><i data-i="close"></i></button>
+    </div>
     <div id="voiceBar">
       <button id="talk" aria-describedby="voiceStatus"><i data-i="mic"></i><span>按住说话</span></button>
       <div id="voiceStatus" role="status">麦克风未授权</div>
@@ -111,6 +117,38 @@
       <p>语音提问默认朗读。视觉回复需在对话偏好中开启，并单独开启摄像头。</p>
       <div class="voiceRow"><button id="previewVoice">试听声线</button><button id="freeVoice">释放语音模型</button></div>
       <p id="voiceNote" role="status"></p>
+    </section>
+    <section id="memoryPane" class="chatPane" aria-label="记忆与成长" hidden>
+      <div class="memRow"><h3>记忆与成长</h3><button id="memoryBack">返回对话</button></div>
+      <div id="memHome">
+        <div class="memIntro">
+          <div class="memRow"><strong>长期记忆</strong><button id="memorySwitch" role="switch" aria-checked="false" aria-label="长期记忆"></button></div>
+          <p id="memoryState"></p>
+        </div>
+        <div class="memRow">
+          <div class="memTabs"><button id="memList">记忆</button><button id="memJournal">成长日记</button></div>
+          <button id="memAdd">＋ 新增</button>
+        </div>
+        <div id="memGrowth" hidden></div>
+        <div id="memRows"></div>
+        <button id="memClear" hidden>清空全部记忆与成长记录</button>
+        <p class="memFoot">记忆和对话历史分开保存在本机，均为明文。修改、删除或暂停记忆后，聊天记录仍可查看，小星会从新的上下文开始回答。</p>
+      </div>
+      <form id="memEditor" hidden>
+        <label>分类<select id="memKind">
+          <option value="fact">关于我</option><option value="goal">目标</option>
+          <option value="like">偏好</option><option value="diary">日记</option>
+        </select></label>
+        <label>希望小星记住什么？<textarea id="memText" maxlength="140" rows="5" required placeholder="例如，我正在准备四川大学控制工程考研。"></textarea></label>
+        <p id="memTip"></p>
+        <div class="memRow"><button id="memCancel" type="button">取消</button><button id="memSave" type="submit">确认保存</button></div>
+      </form>
+      <div id="memConfirm" hidden>
+        <h3 id="memAction"></h3>
+        <p>无法撤销。原聊天记录仍会保留，小星会从新的上下文开始回答。</p>
+        <div class="memRow"><button id="memNo">取消</button><button id="memYes">确认删除</button></div>
+      </div>
+      <p role="status" id="memNotice"></p>
     </section>
     <section id="historyPane" class="chatPane" hidden>
       <h3>历史记录</h3><p>仅保存在本机，选择一段对话继续。</p>
@@ -186,7 +224,7 @@
     <div id="numbers"></div>
     <div id="ranges"></div>
     <div class="row switchrow"><label for="onTop">桌面陪伴时置顶</label><input id="onTop" type="checkbox" role="switch"></div>
-    <div class="row details"><span>本地保存 · X-01 / 0.6</span><button data-fn="defaults">恢复默认设置</button></div>
+    <div class="row details"><span>本地保存 · X-01 / 0.7</span><button data-fn="defaults">恢复默认设置</button></div>
   </aside>
   <aside hidden id="help" aria-label="操作说明">
     <div class="row"><h2>和小星互动</h2><button data-fn="dismiss" title="关闭说明"><i data-i="close"></i></button></div>

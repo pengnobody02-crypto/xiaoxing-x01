@@ -291,7 +291,7 @@ if(profile.benchmark){
     const first=frames,t0=performance.now()
     setTimeout(()=>{
       const ms=performance.now()-t0
-      send('benchmark',{fps:+((frames-first)*1000/ms).toFixed(1),duration:Math.round(ms),mode,window:[innerWidth,innerHeight],visible:document.visibilityState,model:!!model,camera:vision.camera.status,version:'0.6.0',error:$('#error').textContent})
+      send('benchmark',{fps:+((frames-first)*1000/ms).toFixed(1),duration:Math.round(ms),mode,window:[innerWidth,innerHeight],visible:document.visibilityState,model:!!model,camera:vision.camera.status,version:'0.7.0',error:$('#error').textContent})
     },4000)
   },1600)
 }
