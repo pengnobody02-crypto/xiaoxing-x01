@@ -5,7 +5,7 @@ const home='star://x01/index.html'
 const types={'.wasm':'application/wasm','.js':'text/javascript','.html':'text/html; charset=utf-8','.css':'text/css','.png':'image/png','.jpg':'image/jpeg'}
 const assets=new Set(['index.html','chat.css','chat.js','ui.js','style.css','vision.js','vision.css','vision-worker.js',
   'voice.js','voice-audio.js','voice-capture.js','voice.css','memory.js','memory.css',
-  'wake.js','companion.js','companion.css',
+  'wake.js','study.js','study.css','companion.js','companion.css',
   'camera.js','tracking.js','gestures.js','lab.js','icons.js','model.js','mind.js','face.js','star.png',
   'vendor/three.module.min.js','vendor/three.core.min.js','vendor/vision/vision_bundle.js',
   'vendor/vision/wasm/vision_wasm_internal.js','vendor/vision/wasm/vision_wasm_internal.wasm',

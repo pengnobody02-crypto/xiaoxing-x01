@@ -38,6 +38,7 @@ const statusLabels={energy:'精力',mood:'心情',bond:'亲密度'}
 const vision=new VisionSystem(profile,mind,toast,scheduleSave)
 const chat=new Chat(mind,toast,profile,scheduleSave)
 const care=new Care(chat,profile,scheduleSave)
+chat.study.care=care
 await chat.init()
 vision.onSignal=signal=>chat.onVision(signal)
 function save(){send('save',{...mind.snapshot(),vision:vision.config,voice:chat.voice.config,companion:care.config});mind.dirty=false}
@@ -51,11 +52,11 @@ function updatePin(){
   $('[data-fn=pin]').setAttribute('aria-pressed',pinned)
   $('#onTop').checked=pinned
 }
-function showPanel(id){
+function showPanel(id,study=false){
   const open=id&&$('#'+id).hidden
   for(const item of all('aside'))item.hidden=!(open&&item.id===id)
   vision.updateLayout()
-  chat.layout()
+  chat.layout(study)
   settingsOpen=!!open;lastMotion=performance.now()
   if(open){body.classList.remove('quiet');$('#'+id).scrollTop=0}
 }
@@ -80,6 +81,7 @@ function run(action){
     case 'dismiss':showPanel();break
     case 'companion':showPanel('companion');break
     case 'stats':case 'settings':showPanel('drawer');break
+    case 'study':send('open-study');break
     case 'chat':if(mode==='pet')send('open-chat');else showPanel('chat');break
     case 'vision':showPanel('vision');break
     case 'help':showPanel('help');break
@@ -178,6 +180,10 @@ function relative(ev){
 }
 window.star.listen((action,v)=>{
   if(action==='mode')setMode(v)
+  if(action==='open-study'){
+    if($('#chat').hidden)showPanel('chat',true)
+    else chat.pane('studyPane')
+  }
   if(action==='chat'&&$('#chat').hidden)showPanel('chat')
   if(action==='vision')showPanel('vision')
   if(action==='stop-camera'&&vision.active)vision.camera.stop()
@@ -251,6 +257,7 @@ window.addEventListener('keydown',e=>{
     return
   }
   if(e.key.toLowerCase()==='v'){if(mode==='pet'){send('mode','model');setTimeout(()=>run('vision'),190)}else run('vision');return}
+  if(e.key.toLowerCase()==='l'){run('study');return}
   if(e.key.toLowerCase()==='c'){run('chat');return}
   const id={'1':'model','2':'pet','3':'face'}[e.key]
   if(id){send('mode',id);return}
@@ -296,7 +303,7 @@ if(profile.benchmark){
     const first=frames,t0=performance.now()
     setTimeout(()=>{
       const ms=performance.now()-t0
-      send('benchmark',{fps:+((frames-first)*1000/ms).toFixed(1),duration:Math.round(ms),mode,window:[innerWidth,innerHeight],visible:document.visibilityState,model:!!model,camera:vision.camera.status,version:'0.8.0',error:$('#error').textContent})
+      send('benchmark',{fps:+((frames-first)*1000/ms).toFixed(1),duration:Math.round(ms),mode,window:[innerWidth,innerHeight],visible:document.visibilityState,model:!!model,camera:vision.camera.status,version:'0.9.0',error:$('#error').textContent})
     },4000)
   },1600)
 }

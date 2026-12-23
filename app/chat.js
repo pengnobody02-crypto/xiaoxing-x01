@@ -1,4 +1,5 @@
 import {icon} from './icons.js'
+import {StudyPanel} from './study.js'
 import {Voice} from './voice.js'
 import {MemoryPanel} from './memory.js'
 const $=id=>document.getElementById(id)
@@ -55,6 +56,7 @@ export class Chat{
     this.mind=mind;this.toast=toast;this.busy=false;this.last=''
     this.voice=new Voice(this,profile,save)
     this.memory=new MemoryPanel(this)
+    this.study=new StudyPanel(this)
   }
   async init(){
     const input=$('question')
@@ -112,27 +114,28 @@ export class Chat{
     $('send').innerHTML=this.busy?'<span></span>':icon('send',20)
     $('newChat').disabled=$('history').disabled=$('memory').disabled=this.busy
   }
-  layout(){
+  layout(study=false){
     const open=!$('chat').hidden
     document.body.classList.toggle('withChat',open)
     document.querySelector('.chatEntry').setAttribute('aria-pressed',open)
-    this.pane()
+    this.pane(study?'studyPane':undefined)
     if(open){
       $('speech').hidden=true
-      if(this.state==='off')call('warm')
+      if(!study&&this.state==='off')call('warm')
       scroll()
     }
   }
   pane(id){
     if(id||$('chat').hidden||!$('voicePane').hidden)this.voice.stop()
     $('confirmChat').hidden=true
-    const controls={historyPane:'history',prefsPane:'customize',voicePane:'voiceOptions',memoryPane:'memory'}
+    const controls={studyPane:'study',historyPane:'history',prefsPane:'customize',voicePane:'voiceOptions',memoryPane:'memory'}
     for(const [key,button] of Object.entries(controls)){
       const panel=$(key)
       panel.hidden=key!==id||!panel.hidden
       $(button).setAttribute('aria-pressed',!panel.hidden)
     }
-    if(!$('memoryPane').hidden)this.memory.open()
+    if(!$('studyPane').hidden)this.study.open()
+    else if(!$('memoryPane').hidden)this.memory.open()
     else if(!$('prefsPane').hidden){
       const p=this.data.prefs
       $('nickname').value=p.nickname;$('persona').value=p.style;$('extra').value=p.extra
@@ -175,7 +178,7 @@ export class Chat{
   notice(text){
     $('chatNotice').textContent=text||'';$('chatNotice').hidden=!text
   }
-  turn({question,answer,stop}){
+  turn({question,answer,stop,study}){
     const user=create('div','userText',question)
     const header=create('div','replyLabel')
     const mark=create('i')
@@ -183,6 +186,13 @@ export class Chat{
     header.append(mark,'小星')
     const reply=create('div','reply')
     if(answer){
+      if(!stop&&!study){
+        for(const [kind,label] of [['mistake','记错题'],['card','做卡片']]){
+          const b=create('button','saveLesson',label)
+          b.onclick=()=>this.study.fromChat(kind,question,answer)
+          header.append(b)
+        }
+      }
       header.append(copy(answer))
       markdown(reply,answer)
       if(stop)reply.append(create('small','stopNote',stop))

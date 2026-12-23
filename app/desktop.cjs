@@ -5,7 +5,9 @@ const root=path.resolve(__dirname,'..')
 const {local,home}=require('./local.cjs')
 const {Brain}=require('./brain.cjs')
 const {Speech}=require('./voice.cjs')
+const {Study}=require('./study.cjs')
 const testing=process.argv.includes('--selftest')
+const studyTest=testing&&process.argv.includes('--study-test')
 const wakeTest=testing&&process.argv.includes('--wake-test')
 const memoryTest=testing&&process.argv.includes('--memory-test')
 const voiceTest=testing&&process.argv.includes('--voice-test')
@@ -13,7 +15,7 @@ const chatTest=testing&&process.argv.includes('--chat-test')
 const visionTest=testing&&process.argv.includes('--vision-test')
 const cameraTest=visionTest&&process.argv.includes('--camera-check')
 const benchmark=!testing&&process.argv.includes('--verify-launch')
-const base=path.join(root,wakeTest?'tests/wake-results':memoryTest?'tests/memory-results':voiceTest?'tests/voice-results':chatTest?'tests/chat-results':visionTest?'tests/vision-results':testing?'tests/result':'data')
+const base=path.join(root,studyTest?'tests/study-results':wakeTest?'tests/wake-results':memoryTest?'tests/memory-results':voiceTest?'tests/voice-results':chatTest?'tests/chat-results':visionTest?'tests/vision-results':testing?'tests/result':'data')
 const cache=path.join(process.env.LOCALAPPDATA||app.getPath('appData'),'LittleStar-X01',testing?'test':'desktop')
 fs.mkdirSync(cache,{recursive:true});fs.mkdirSync(base,{recursive:true})
 app.setPath('userData',cache)
@@ -124,6 +126,10 @@ function handle(action,v){
     case 'save':
       if(v&&typeof v==='object'){state={settings:v.settings,stats:v.stats,vision:v.vision,voice:v.voice,companion:v.companion,last:Date.now()};save()}
       break
+    case 'focus-finished':
+      if(!testing&&!win.isFocused()&&mode!=='pet')win.flashFrame(true)
+      break
+    case 'open-study':if(mode==='pet')switchMode('model');notify('open-study');break
     case 'open-chat':if(mode==='pet')switchMode('model');notify('chat');break
     case 'ready':if(!testing){win.show();if(process.argv.includes('--vision-panel'))notify('vision');if(process.argv.includes('--chat-panel'))notify('chat')}break
     case 'benchmark':if(benchmark)fs.writeFileSync(path.join(base,'first-run.json'),JSON.stringify(v,null,2));break
@@ -136,6 +142,7 @@ function handle(action,v){
         {type:'separator'},
         {label:'打个招呼',click:()=>notify('wave')},
         {label:'保持置顶',type:'checkbox',enabled:mode==='pet',checked:pinned,click:i=>handle('pin',i.checked)},
+        {label:'学习助手    L',click:()=>handle('open-study')},
         {label:'和小星对话    C',click:()=>handle('open-chat')},
         {label:'视觉感知    V',click:()=>{if(mode==='pet')switchMode('model');notify('vision')}},
         {label:'关闭摄像头',click:()=>notify('stop-camera')},
@@ -183,9 +190,16 @@ if(!app.requestSingleInstanceLock()){app.quit()}else{
     win.webContents.setWindowOpenHandler(()=>({action:'deny'}))
     win.webContents.on('will-navigate',evt=>evt.preventDefault())
     win.webContents.on('render-process-gone',(_ev,info)=>{if(info.reason!=='clean-exit'&&!testing)dialog.showErrorBox('小星未能显示','请重新打开小星，错误信息为 '+info.reason)})
+    const study=new Study(base,v=>notify('study-change',v))
+    const heartbeat=setInterval(()=>study.tick(),500)
     const brain=new Brain(base,(kind,data)=>notify('ai-'+kind,data))
+    brain.study=study
     const speech=new Speech()
     const trusted=ev=>win&&ev.sender===win.webContents&&ev.senderFrame===ev.sender.mainFrame&&ev.sender.getURL()===home
+    ipcMain.handle('study',(ev,action,data)=>{
+      if(!trusted(ev)||locked)return {error:'学习面板暂不可用。'}
+      return study.command(action,data)
+    })
     ipcMain.handle('keyword',async(ev,samples,reset)=>{
       if(!trusted(ev)||locked||(!awake&&!wakeTest)||detector.pending.size>=2)return {error:true}
       if(samples!=null&&(!(samples instanceof Float32Array)||samples.length!==1280||
@@ -213,23 +227,26 @@ if(!app.requestSingleInstanceLock()){app.quit()}else{
     })
     ipcMain.handle('chat',(ev,action,data)=>{
       if(win&&ev.sender===win.webContents&&ev.senderFrame===ev.sender.mainFrame&&ev.sender.getURL()===home){
+        if(locked&&['ask','tutor'].includes(action))return false
         if(action==='copy'&&typeof data==='string'&&data.length<=32000){
           try{require('electron').clipboard.writeText(data);return true}catch{return false}
         }
         return brain.command(action,data)
       }
     })
-    app.once('before-quit',()=>{revoke();brain.close();speech.close()})
+    function closeStudy(){clearInterval(heartbeat);study.close()}
+    app.once('before-quit',()=>{closeStudy();revoke();brain.close();speech.close()})
+    win.on('focus',()=>win.flashFrame(false))
     win.on('blur',()=>{stopDrag();revoke(true);notify('blur-voice')})
     const rest=()=>{revoke();notify('stop-camera');notify('stop-voice')}
     win.on('minimize',rest);win.on('hide',rest)
-    powerMonitor.on('lock-screen',()=>{locked=true;rest()})
-    powerMonitor.on('unlock-screen',()=>{locked=false})
-    powerMonitor.on('suspend',rest)
+    powerMonitor.on('lock-screen',()=>{locked=true;study.pause();rest()})
+    powerMonitor.on('unlock-screen',()=>{locked=false;notify('study-unlocked')})
+    powerMonitor.on('suspend',()=>{study.pause();rest()})
     win.webContents.on('did-start-navigation',()=>{revoke();speech.close()})
-    win.webContents.on('render-process-gone',()=>{revoke();speech.close()})
+    win.webContents.on('render-process-gone',()=>{study.pause();revoke();speech.close()})
     win.on('close',()=>{revoke();stopDrag();save()})
-    win.on('closed',()=>{brain.close();speech.close();if(screenPos)clearInterval(screenPos);win=null})
+    win.on('closed',()=>{closeStudy();brain.close();speech.close();if(screenPos)clearInterval(screenPos);win=null})
     win.on('enter-full-screen',()=>notify('full',true));win.on('leave-full-screen',()=>{beforeFull=null;notify('full',false)})
     ipcMain.handle('load',ev=>ev.sender===win.webContents?{...state,pinned,size,testing,benchmark}:null)
     ipcMain.on('control',(ev,k,v)=>{if(win&&ev.sender===win.webContents)handle(k,v)})
@@ -246,7 +263,8 @@ if(!app.requestSingleInstanceLock()){app.quit()}else{
       notify('pointer',[(x-b.x)/b.width,(y-b.y)/b.height])
     },50)
     await win.loadURL(home)
-    if(wakeTest)await require('../tests/wake-test.cjs')({win,base,app,brain,speech,detector,notify})
+    if(studyTest)await require('../tests/study-test.cjs')({win,base,app,brain,study,handle})
+    else if(wakeTest)await require('../tests/wake-test.cjs')({win,base,app,brain,speech,detector,notify})
     else if(memoryTest)await require('../tests/memory-test.cjs')({win,base,app,brain})
     else if(voiceTest)await require('../tests/voice-test.cjs')({win,base,app,handle,brain,speech})
     else if(chatTest)await require('../tests/chat-test.cjs')({win,base,app,handle,brain})

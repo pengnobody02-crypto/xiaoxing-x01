@@ -1,0 +1,60 @@
+.chatTop button{flex:none}
+.chatTop .chatName{min-width:0}
+#focusPill{color:#1b5ac9;background:#fff9;border-radius:12px;padding:6px 12px;font-variant-numeric:tabular-nums}
+#studyPane{padding:14px 16px 24px;line-height:1.6;font-size:13px;background:#f4f8ff}
+#studyPane .stLine{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#studyPane button{font-size:12px;border-radius:9px;padding:6px 9px;color:#285bb0;white-space:nowrap}
+#studyPane button:hover,#studyPane button[aria-pressed=true]{background:#deeaff;color:#154fae}
+#studyPane button.stBlue,#studyPane .stCheck[aria-pressed=true]{background:#2162db;color:white}
+#studyPane button.stBlue:hover{background:#134eb8}
+#studyPane .stDelete{color:#a14c53}
+#studyPane .stDelete:hover,#studyPane .stDelete[data-ready]{background:#fff0ee}
+#stTabs{margin:10px 0 14px;display:flex;background:#e5edf9;border-radius:12px;padding:3px}
+#stTabs button{flex:1;padding:6px 2px;font-size:13px}
+#stTabs button[aria-pressed=true]{background:white;box-shadow:0 1px 4px #243c7221;font-weight:bold}
+#studyPane .stBox,.stFocus{background:white;border:1px solid #dce6f7;border-radius:15px;padding:12px;margin-top:9px;overflow-wrap:anywhere}
+.stFocus{background:linear-gradient(115deg,#deebff,#edf6ff);border-color:#cfe1fc;color:#174998;margin:0 0 15px;padding:13px 16px}
+#stToday,#stPick{font-size:12px}
+#stClock{font:600 36px/1.65 'Segoe UI',sans-serif;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+#studyPane #stPick{justify-content:start}
+#studyPane #stPick button[aria-pressed=true]{background:#fff}
+#studyPane :is(input,textarea,select){min-width:0;max-width:100%;background:white;border:1px solid #d2e0f5;color:#1c395c;border-radius:9px;padding:7px 8px}
+#studyPane input[type=date]{font:12px 'Segoe UI',sans-serif;padding:6px}
+#studyPane #stMinutes{width:61px;margin-left:auto;padding:4px 6px}
+#studyPane label{flex:1;min-width:0;margin:9px 0;color:#50698a;font-size:12px}
+#studyPane label input{margin-top:5px}
+#studyPane .stFilter{margin:10px 0 4px}
+#studyPane .stFilter input{flex:1}
+#studyPane .stCheck{width:21px;height:21px;border:1px solid #aabeda;border-radius:50%;padding:0;flex:none}
+.stTask .stLine div{flex:1;min-width:0;margin-left:3px}
+.stTask small{display:block;font-size:11px;color:#587196}
+#studyPane .stTask button{padding:5px}
+.stTask [aria-pressed=true]+div strong{text-decoration:line-through;color:#6a809c}
+#studyPane :is(.stLate,#stError){color:#b33e37}
+#studyPane .stEmpty{text-align:center;padding:20px 0}
+#studyPane progress{border:0;appearance:none;border-radius:8px;width:100%;height:7px;overflow:hidden}
+#studyPane progress::-webkit-progress-bar{background:#dce8f9}
+#studyPane progress::-webkit-progress-value{background:#3275ed;border-radius:8px}
+#studyPane .stBar{display:grid;grid-template-columns:38px minmax(30px,1fr) 86px 36px;font-size:12px;margin-top:17px;text-align:right;color:#466282;font-variant-numeric:tabular-nums}
+.stBar span:first-child{text-align:left}
+#studyPane :is(textarea,select){margin-top:6px;line-height:1.65;font-size:13px}
+#studyPane textarea{resize:vertical;min-height:64px}
+#stTutor>p{margin-top:14px}
+.replyLabel button+button{margin-left:0}
+#studyPane #stDueNow{color:#13645f;background:#ddf4ef;margin:0 0 12px;width:100%;font-weight:600}
+#studyPane #stClass{margin-top:0;flex:1}
+#studyPane #stRecord label{margin-top:0}
+#studyPane #stCategory{margin-top:5px;font-size:12px;padding:6px}
+#studyPane .stItem small{font-size:12px;color:#496992}
+#studyPane .stItem .stLate{color:#b34929}
+.stFront,.stSolution{white-space:pre-wrap;user-select:text;padding:9px 0}
+.stFront{font-weight:600}
+.stSolution{margin:7px 0;border-block:1px solid #e0e9f6;color:#2d4a6a}
+.stItem button:first-child{margin-right:auto}
+#stWeek .stFocus strong{font-size:17px}
+#stWeek .stFocus p{margin:5px 0 0}
+@media(max-width:1020px){
+  .chatTop{padding-inline:13px}
+  .chatTop button{width:30px}
+  #studyPane{padding-inline:12px}
+}

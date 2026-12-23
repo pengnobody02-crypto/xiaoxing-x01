@@ -1,0 +1,115 @@
+'use strict'
+const assert=require('node:assert/strict')
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os')
+const {Study,dayAt}=require('../app/study.cjs')
+const base=fs.mkdtempSync(path.join(os.tmpdir(),'x01-study-'))
+let now=new Date('2026-12-31T23:59:20').getTime()
+const events=[],open=()=>new Study(base,v=>events.push(v),()=>now)
+let study=open()
+function run(action='view',data){
+  const result=study.command(action,data)
+  assert.equal(result.error,undefined,action+' '+result.error)
+  return result
+}
+function reject(action,data){assert.ok(study.command(action,data).error,action)}
+const task={title:'线性系统',plan:dayAt(now),due:dayAt(now,1)}
+function advance(seconds){
+  for(let i=0;i<seconds;i++){now+=1000;study.tick()}
+}
+try{
+  reject('task',{...task,plan:'2026-02-29'})
+  reject('task',{...task,due:'2025-01-01'})
+  reject('task',{...task,title:'  '})
+  reject('task',{...task,id:'1 OR 1=1'})
+  const id=run('task',task).tasks[0].id
+  assert.equal(run('task',{...task,id,title:'稳定性'}).tasks[0].title,'稳定性')
+  assert.equal(run('done',{id,done:true}).streak,1)
+  reject('done',{id,done:true})
+  for(const minutes of [0,-1,1.5,181,'3'])reject('start',{minutes})
+  run('start',{minutes:2});reject('start',{minutes:3})
+  advance(60)
+  assert.deepEqual(run().week.slice(-2).map(d=>d.ms),[40000,20000])
+  study.pause();advance(600)
+  assert.equal(run().timer.used,60000)
+  run('resume');advance(10);study.close()
+  now+=3600000;study=open()
+  assert.equal(run().timer.since,null)
+  assert.equal(run().timer.used,70000)
+  run('resume');advance(55)
+  assert.equal(run().timer.total,0)
+  assert.equal(run().week.at(-1).ms,80000)
+  assert.equal(events.filter(e=>e.event==='complete').length,1)
+  const second=run('task',{...task,title:'二重积分'}).tasks[0].id
+  assert.equal(run('done',{id:second,done:true}).streak,2)
+  assert.equal(run('done',{id:second,done:false}).streak,1)
+  assert.equal(run('removeTask',{id:second}).tasks.length,1)
+  run('start',{minutes:25});advance(7)
+  run('pause');advance(200);run('resume');advance(3)
+  assert.equal(run('end').week.at(-1).ms,90000)
+  run('start',{minutes:1});now+=200000
+  assert.equal(run().timer.since,null)
+  run('end')
+  const {command,tutor}=require('../app/study-commands.cjs')
+  const ask=input=>command(study,input,[])
+  assert.match(ask('小星，请帮我开始专注学习五十分钟。'),/50 分钟/)
+  assert.match(ask('暂停专注'),/已暂停/)
+  assert.match(ask('继续专注'),/继续/)
+  assert.match(ask('结束专注'),/已结束/)
+  assert.match(ask('开始番茄钟25分钟'),/25 分钟/)
+  ask('停止番茄钟')
+  assert.match(ask('今天我学习了多久？'),/1 分钟 30 秒/)
+  assert.match(ask('添加明天的学习任务：复习 Python'),/已添加/)
+  assert.match(ask('明天的任务有哪些'),/复习 Python/)
+  assert.match(ask('完成任务 复习 Python'),/已打卡/)
+  assert.equal(ask('如何开始专注学习五十分钟'),undefined)
+  assert.equal(ask('帮我安排明天的学习任务'),undefined)
+  assert.equal(tutor({subject:'数学二',method:'__proto__',topic:'1'}),undefined)
+  for(const method of ['explain','answer','quiz','plan'])assert.ok(tutor({subject:'数学二',method,topic:'函数极限'}).hint)
+  const card={kind:'card',category:'数学二',front:'x² 的导数？',back:'2x',due:dayAt(now)}
+  reject('review',{...card,kind:'other'})
+  reject('review',{...card,due:'2027-13-31'})
+  reject('review',{...card,front:' '})
+  const cid=run('review',card).reviews[0].id
+  assert.equal(run('review',{...card,id:cid,category:'导数'}).reviews[0].category,'导数')
+  const grade=(known,due=run().reviews[0].due)=>run('grade',{id:cid,due,known}).reviews[0]
+  for(const days of [3,7,14,30,30]){
+    const r=grade(true)
+    assert.equal(r.due,dayAt(now,days))
+    reject('grade',{id:cid,due:r.due,known:true})
+    now=new Date(r.due+'T12:00:00').getTime()
+  }
+  assert.equal(grade(false).due,dayAt(now,1))
+  assert.equal(run('removeReview',{id:cid}).reviews.length,0)
+  const session={},turns=[{question:'【数学二 · 分步讲解】求导',answer:'先用乘法法则'}]
+  const talk=s=>command(study,s,turns,session)
+  assert.match(talk('把这个知识点记下来'),/明天/)
+  assert.match(talk('把这道题加入错题本'),/错题本/)
+  assert.match(talk('考考我昨天学的内容'),/没有/)
+  now+=86400000;study.close();study=open()
+  assert.equal(run().reviews.length,2)
+  assert.match(talk('考考我昨天学的内容'),/求导/)
+  assert.match(talk('查看答案'),/乘法法则/)
+  assert.match(talk('记住了'),/下次/)
+  assert.match(talk('复习知识卡片'),/求导/)
+  assert.match(talk('查看答案'),/乘法法则/)
+  assert.match(talk('没记住'),/下次/)
+  assert.match(talk('考考我'),/没有/)
+  run('start',{minutes:50});advance(25)
+  const before=study.timer().used
+  study.db.close() // Simulate loss of the app between checkpoints.
+  now+=3600000;study=open()
+  assert.equal(run().timer.used,before)
+  assert.equal(run().timer.since,null)
+  assert.equal(run('resume').timer.since,now)
+  run('end')
+  study.close()
+  const file=path.join(base,'study.sqlite')
+  fs.writeFileSync(file,'unreadable test database')
+  study=open()
+  assert.match(study.command('view').error,/学习库/)
+  assert.equal(fs.readFileSync(file,'utf8'),'unreadable test database')
+  console.log('PASS crash checkpoint, safe fallback on corrupt database')
+  console.log('PASS edit, delete, spacing, restart, yesterday, recall and self-grading')
+  console.log('PASS local commands, Chinese numerals, tutor modes')
+  console.log('PASS tasks, streaks, dates, focus, midnight, pause, restart, interruption, completion')
+}finally{study.close();fs.rmSync(base,{recursive:true,force:true})}

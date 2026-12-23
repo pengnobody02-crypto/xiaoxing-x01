@@ -1,4 +1,5 @@
 'use strict'
+const studyCommands=require('./study-commands.cjs')
 const {Engine}=require('./engine.cjs')
 const {Memory}=require('./memory.cjs')
 const fs=require('node:fs'),path=require('node:path')
@@ -29,7 +30,7 @@ function messages(p,turns,input,hint=''){
   let budget=6100-Buffer.byteLength(user)-Buffer.byteLength(hint)
   const history=[]
   for(const t of turns.slice(-24).reverse()){
-    if(t.stop||!t.answer)continue
+    if(t.stop||t.study||!t.answer)continue
     // Preserve the generated prefix so llama.cpp can reuse the whole previous exchange.
     const tag=emotions.includes(t.emotion)&&actions.includes(t.action)?'['+t.emotion+'|'+t.action+']':''
     const q=escapeTokens(t.question),a=tag+escapeTokens(t.answer)
@@ -44,9 +45,19 @@ function splitReply(raw){
   if(!m||!emotions.includes(m[1])||!actions.includes(m[2]))return null
   return {emotion:m[1],action:m[2],answer:raw.slice(m[0].length).trimStart()}
 }
+// Suppress a second pose at the end of a lesson, even if split across tokens.
+// Release a bracket prefix once it becomes ordinary content, e.g. Python [x].
+function lessonText(text,final){
+  const i=text.lastIndexOf('[')
+  if(i<0)return text
+  const tail=text.slice(i)
+  if(!final&&/^\[[a-z]{0,9}(?:\|[a-z]{0,5})?$/.test(tail))return text.slice(0,i)
+  return splitReply(tail)?.answer===''?text.slice(0,i):text
+}
 const fresh=()=>({id:randomUUID(),turns:[]})
 class Brain{
   constructor(base,send,idle){
+    this.studySession={}
     this.file=path.join(base,'conversations.json')
     this.memory=new Memory(base)
     this.send=send;this.engine=new Engine(s=>send('engine',s),idle,()=>messages(this.prefs,[],'你好'))
@@ -92,6 +103,13 @@ class Brain{
         if(this.run&&this.engine.state==='loading')this.engine.close()
         return
       case 'unload':this.run?.abort();this.engine.close();return
+      case 'tutor':{
+        const request=studyCommands.tutor(data)
+        if(this.run||!request)return false
+        this.studySession={}
+        this.reply(request.question,false,request.hint)
+        return true
+      }
       case 'ask':case 'event':{
         const event=action==='event'
         if(this.run)return false
@@ -99,13 +117,22 @@ class Brain{
         const input=event?'视觉事件：'+signals[data]+'。请用一句不超过20字的口语自然回应，别复述事件。':clean(data,1400)
         if(!input)return false
         if(event)this.nextVision=Date.now()+60000
-        this.reply(input,event)
+        if(!event&&this.study){
+          const answer=studyCommands.command(this.study,input,this.threads[0].turns,this.studySession)
+          if(answer){
+            this.localAnswer(input,answer)
+            return true
+          }
+        }
+        const lesson=!event&&/^(?:请)?(?:帮我)?(?:安排|规划|制定).{0,18}学习(?:任务|计划)/.test(input)
+        this.reply(input,event,lesson?'仅提出具体学习计划建议，未实际写入任务。请提示用户在学习助手的计划页确认添加。':'')
         return true
       }
       case 'prefs':this.prefs=preferences(data||{});break
       case 'new':case 'select':case 'delete':case 'clear':{
         if(this.run)return this.view()
         this.memory.suggestion=null
+        this.studySession={}
         const index=this.threads.findIndex(t=>t.id===data)
         if(action==='new'&&this.threads[0].turns.length)this.threads.unshift(fresh())
         if(action==='select'&&index>0)this.threads.unshift(this.threads.splice(index,1)[0])
@@ -121,7 +148,16 @@ class Brain{
     this.save()
     return this.view()
   }
-  async reply(question,event){
+  localAnswer(question,answer){
+    const pose={emotion:'happy',action:'nod'}
+    this.memory.suggestion=null
+    this.send('start',{question,event:false,recalled:0})
+    this.send('pose',pose);this.send('token',answer)
+    this.threads[0].turns.push({question,answer,at:Date.now(),...pose,study:true})
+    this.save()
+    this.send('finish',{event:false,stop:'',error:'',first:0,elapsed:0,storage:this.storage})
+  }
+  async reply(question,event,lesson=''){
     const run=this.run=new AbortController()
     const turns=this.threads[0].turns
     const start=performance.now()
@@ -133,9 +169,8 @@ class Brain{
       const history=event?[]:this.memory.cutoff?turns.filter(t=>t.at>this.memory.cutoff):turns
       const missing=!event&&!notes.length&&!history.some(t=>!t.stop&&t.answer)&&
         /我的.{0,18}(?:是什么|叫什么|是啥|是哪|是多少)|我(?:喜欢|爱吃|想考|准备考)什么|你还记得我/.test(question)
-      const context=hint+(missing?'当前没有找到相关的用户资料。若对方询问未提供的个人信息，直接回答“不知道”。不要用你自己的信息代替用户信息。':'')
-      finish=await this.engine.generate({messages:messages(this.prefs,history,question,context),
-        grammar,cache_prompt:true,temperature:.5,top_p:.88,max_tokens:event?80:1024},run.signal,chunk=>{
+      const context=hint+lesson+(missing?'当前没有找到相关的用户资料。若对方询问未提供的个人信息，直接回答“不知道”。不要用你自己的信息代替用户信息。':'')
+      const stream=(chunk,final=false)=>{
         if(run.signal.aborted)return
         raw+=chunk
         const reply=splitReply(raw)
@@ -144,12 +179,16 @@ class Brain{
           pose={emotion:reply.emotion,action:reply.action}
           this.send('pose',pose)
         }
+        if(lesson)reply.answer=lessonText(reply.answer,final)
         if(reply.answer.length>answer.length){
           first??=Math.round(performance.now()-start)
           this.send('token',reply.answer.slice(answer.length))
           answer=reply.answer
         }
-      })
+      }
+      finish=await this.engine.generate({messages:messages(this.prefs,history,question,context),
+        grammar,cache_prompt:true,temperature:.5,top_p:.88,max_tokens:event?80:1024},run.signal,stream)
+      if(lesson)stream('',true)
       if(!answer)throw Error('Empty reply')
     }catch(e){
       if(!run.signal.aborted){

@@ -121,7 +121,7 @@ export class Care{
   }
   present(state){
     const chat=this.chat,v=chat.voice
-    const busy=chat.busy||chat.sending||v.active||!$('speech').hidden||!!$('question').value||
+    const busy=chat.study?.running||chat.busy||chat.sending||v.active||!$('speech').hidden||!!$('question').value||
       !!document.querySelector('aside:not([hidden])')
     const line=this.plan.next({...state,busy})
     if(!line)return

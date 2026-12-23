@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="memory.css">
   <link rel="stylesheet" href="voice.css">
   <link rel="stylesheet" href="companion.css">
+  <link rel="stylesheet" href="study.css">
 </head>
 <body data-mode="model">
 <div id="shell">
@@ -37,6 +38,7 @@
   </header>
   <div class="readout chrome">
     <div id="label"><span class="led"></span><span id="status">好奇</span></div>
+    <button hidden id="focusPill" data-fn="study" title="查看专注计时"></button>
     <div id="stats">
       <button data-fn="stats" title="精力"><i data-i="bolt"></i><span id="energy"></span></button>
       <button data-fn="stats" title="心情"><i data-i="smile"></i><span id="mood"></span></button>
@@ -64,6 +66,7 @@
   <aside hidden id="chat" aria-label="和小星对话">
     <div class="chatTop">
       <div class="chatName"><h2>和小星聊聊</h2><small id="aiStatus" role="status">本地模型未加载</small></div>
+      <button id="study" title="学习助手  L" aria-label="学习助手"><i data-i="study"></i></button>
       <button id="newChat" title="新对话" aria-label="新对话"><i data-i="plus"></i></button>
       <button id="history" title="历史记录" aria-label="历史记录"><i data-i="history"></i></button>
       <button id="memory" title="记忆与成长" aria-label="记忆与成长"><i data-i="book"></i></button>
@@ -100,6 +103,58 @@
         <button id="send" title="发送消息" aria-label="发送消息" disabled><i data-i="send"></i></button>
       </div>
     </div>
+    <section id="studyPane" class="chatPane" hidden aria-label="学习助手">
+      <div class="stLine stTop"><h3>学习助手</h3><button id="stBack">返回对话</button></div>
+      <div id="stTabs" aria-label="学习模块">
+        <button data-tab="plan">计划</button><button data-tab="week">周报</button><button data-tab="tutor">辅导</button><button data-tab="mistake">错题</button><button data-tab="card">卡片</button>
+      </div>
+      <p id="stError" role="alert" hidden></p>
+      <div id="stPlan" data-study="plan">
+        <div class="stFocus">
+          <div class="stLine"><strong id="stStatus">专注计时</strong><span id="stToday"></span></div>
+          <div class="stLine"><b id="stClock">25:00</b><div id="stActions"></div></div>
+          <div id="stPick" class="stLine"><button data-min="25">25 分钟</button><button data-min="50">50 分钟</button>
+            <input aria-label="自定义专注分钟" type="number" min="1" max="180" value="25" id="stMinutes">分钟</div>
+          <progress hidden max="1" value="0" id="stProgress" aria-label="专注进度"></progress>
+        </div>
+        <button hidden id="stDueNow"></button>
+        <div class="stLine"><strong id="stHeading">今日任务</strong><button id="stAdd" class="stBlue">＋ 添加任务</button></div>
+        <form id="stForm" hidden class="stBox">
+          <input id="stTitle" required maxlength="100" placeholder="例如：完成 871 阶跃响应练习" aria-label="任务名称">
+          <div class="stLine"><label>计划日期<input required type="date" id="stDate"></label><label>截止日期<input required type="date" id="stDue"></label></div>
+          <div class="stLine"><button type="button" id="stCancel">取消</button><button class="stBlue">保存任务</button></div>
+        </form>
+        <div class="stLine stFilter"><input type="date" id="stFilter" aria-label="查看计划日期"><button id="stCurrent">今天</button><button id="stAll">全部</button></div>
+        <div id="stTasks"></div>
+      </div>
+      <div data-study="week" hidden id="stWeek"></div>
+      <div id="stReview" data-study="mistake card" hidden>
+        <div class="stLine"><strong id="stKind"></strong><button id="stNew" class="stBlue"></button></div>
+        <form id="stRecord" class="stBox" hidden>
+          <div class="stLine"><label>分类<input required list="stSubjects" id="stCategory" maxlength="36" placeholder="科目或章节"></label>
+            <label>复习日期<input required type="date" id="stNext"></label></div>
+          <datalist id="stSubjects"><option value="数学二"><option value="控制工程 / 871"><option value="Python"><option value="AI"></datalist>
+          <label><span id="stFrontTitle"></span><textarea required rows="2" maxlength="1500" id="stFront"></textarea></label>
+          <label><span id="stBackTitle"></span><textarea required rows="4" maxlength="8000" id="stAnswer"></textarea></label>
+          <div class="stLine"><button id="stDiscard" type="button">取消</button><button id="stSave" class="stBlue">保存</button></div>
+        </form>
+        <div class="stLine stFilter">
+          <select id="stClass" aria-label="按分类查看"></select>
+          <button id="stOnly">到期</button><button id="stEvery">全部</button>
+        </div>
+        <div id="stList"></div>
+      </div>
+      <form data-study="tutor" id="stTutor" hidden>
+        <strong>本地 AI 辅导</strong>
+        <div class="stLine">
+          <label>科目<select id="stSubject"><option>数学二</option><option>控制工程 / 871</option><option>Python</option><option>AI</option><option>其他</option></select></label>
+          <label>方式<select id="stMethod"><option value="explain">分步讲解</option><option value="answer">知识问答</option><option value="quiz">练习出题</option><option value="plan">制定计划</option></select></label>
+        </div>
+        <label>题目或知识点<textarea required rows="5" id="stTopic" maxlength="1000" placeholder="例如：用分部积分法计算 ∫ x sin x dx"></textarea></label>
+        <div class="stLine"><button type="button" id="stExample">填入示例</button><button class="stBlue">发送到对话</button></div>
+        <p>使用本机模型，在当前对话中继续追问。请核对公式和答案。计划建议需手动添加到任务。</p>
+      </form>
+    </section>
     <section id="voicePane" class="chatPane" hidden>
       <div class="voiceRow"><h3>语音交互</h3><button id="voiceBack">返回对话</button></div>
       <p>手动说话仅在前台采集。语音在本机处理，不保存录音。发送后的文字会进入聊天记录。</p>
@@ -228,7 +283,7 @@
     <button class="careLink" data-fn="companion"><i data-i="mic"></i>唤醒与陪伴<span>›</span></button>
     <div id="ranges"></div>
     <div class="row switchrow"><label for="onTop">桌面陪伴时置顶</label><input id="onTop" type="checkbox" role="switch"></div>
-    <div class="row details"><span>本地保存 · X-01 / 0.8</span><button data-fn="defaults">恢复默认设置</button></div>
+    <div class="row details"><span>本地保存 · X-01 / 0.9</span><button data-fn="defaults">恢复默认设置</button></div>
   </aside>
   <aside hidden id="companion" aria-label="唤醒与陪伴">
     <div class="row"><h2>唤醒与陪伴</h2><button data-fn="dismiss" title="关闭设置"><i data-i="close"></i></button></div>
@@ -259,7 +314,7 @@
     <p>在完整模型里，拖动身体或空白处转动视角，滚轮缩放。双击空白处回到正面。</p>
     <p>在桌面上，按住小星拖动，滚轮调整大小。右键打开菜单，按 Esc 或点返回键退出陪伴模式。</p>
     <p>在电子面部模式，移到窗口上沿或按 Tab 唤出工具栏。选择「自主」可恢复自动表情。</p>
-    <dl><dt>1　2　3</dt><dd>切换模式</dd><dt>空格 / R</dt><dd>打招呼 / 视角复位</dd><dt>S / H</dt><dd>设置 / 操作说明</dd><dt>F11 / Esc</dt><dd>全屏 / 返回</dd></dl>
+    <dl><dt>C / L</dt><dd>对话 / 学习助手</dd><dt>1　2　3</dt><dd>切换模式</dd><dt>空格 / R</dt><dd>打招呼 / 视角复位</dd><dt>S / H</dt><dd>设置 / 操作说明</dd><dt>F11 / Esc</dt><dd>全屏 / 返回</dd></dl>
   </aside>
   <div id="toast" role="status" hidden></div>
   <div id="error" role="alert" hidden></div>
